@@ -145,5 +145,16 @@
   "command.listCut": "목록 항목 잘라내기",
   "command.listCopy": "목록 항목 복사",
   "command.listPaste": "목록에 붙여넣기",
-  "command.listDelete": "목록 항목 삭제"
+  "command.listDelete": "목록 항목 삭제",
+  "shortcuts.search.placeholder": "키 바인딩 검색",
+  "shortcuts.search.noResults": "키 바인딩을 찾을 수 없습니다.",
+  "shortcuts.column.command": "명령",
+  "shortcuts.column.keybinding": "키 바인딩",
+  "shortcuts.column.when": "When",
+  "shortcuts.column.source": "원본",
+  "shortcuts.source.default": "기본값",
+  "shortcuts.source.user": "사용자",
+  "shortcuts.change": "키 바인딩 변경",
+  "shortcuts.recorder.placeholder": "원하는 키 조합을 누른 후 Enter 키를 누르세요.",
+  "shortcuts.recorder.conflicts": "{0}개의 기존 명령에 이 키 바인딩이 있습니다."
 }

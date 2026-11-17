@@ -347,7 +347,6 @@ body { height: 100%; }
   padding: 0 8px;
 }
 .menubar .button ul li.disabled {
-  /* color: rgb(204 204 204); */
   color: var(--ct-menu-disabledForeground);
 }
 
@@ -928,6 +927,126 @@ body { height: 100%; }
   position: absolute;
   width: 100%;
   height: 100%;
+  display: none;
+  flex-direction: column;
+  color: var(--ct-foreground);
+  background-color: var(--ct-background);
+  font-size: 13px;
+}
+.contents .shortcuts.selected { display: flex; }
+
+.shortcuts .header {
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--ct-border);
+}
+
+.shortcuts input {
+  height: 26px;
+  padding: 0 6px;
+  background-color: var(--ct-input-background);
+  color: var(--ct-input-foreground);
+  border: 1px solid var(--ct-input-border);
+  border-radius: 3px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+.shortcuts input:focus { border-color: var(--ct-focusBorder); }
+
+.shortcuts .search {
+  width: 100%;
+  max-width: 640px;
+  box-sizing: border-box;
+  user-select: text;
+}
+
+.shortcuts .table {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 24px 24px;
+}
+
+/* 열: 버튼 | 명령 | 키 바인딩 | When | 원본 */
+.shortcuts .table-header,
+.shortcuts .row {
+  display: grid;
+  grid-template-columns: 52px minmax(160px, 2fr) minmax(140px, 1fr) minmax(120px, 1fr) 72px;
+  align-items: center;
+}
+
+.shortcuts .table-header {
+  padding: 6px 0;
+  font-weight: 600;
+  border-bottom: 1px solid var(--ct-table-columnsBorder);
+  background-color: var(--ct-table-headerBackground);
+}
+
+.shortcuts .rows {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.shortcuts .row {
+  min-height: 24px;
+  border-left: 2px solid transparent;
+  outline: none;
+}
+.shortcuts .row:nth-child(odd) { background-color: var(--ct-table-oddRowsBackground); }
+.shortcuts .row:hover { background-color: var(--ct-list-hoverBackground); }
+.shortcuts .row:focus { background-color: var(--ct-list-activeSelectionBackground); }
+/* keybindings.json 에 설정이 있는 커맨드 */
+.shortcuts .row.modified { border-left-color: var(--ct-focusBorder); }
+
+.shortcuts .cell {
+  padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shortcuts .cell.actions {
+  display: flex;
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.shortcuts .row-change,
+.shortcuts .row-reset {
+  visibility: hidden;
+  padding: 2px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  color: var(--ct-icon-foreground);
+  cursor: pointer;
+}
+.shortcuts .row-change:hover,
+.shortcuts .row-reset:hover { background-color: var(--ct-toolbar-hoverBackground); }
+.shortcuts .row:hover .row-change,
+.shortcuts .row:focus .row-change,
+.shortcuts .row.modified .row-reset { visibility: visible; }
+
+.shortcuts .when,
+.shortcuts .source { color: var(--ct-descriptionForeground); }
+
+/* 녹화 중에는 라벨 대신 입력창과 충돌 메시지를 보인다 */
+.shortcuts .cell.keybinding.recording { overflow: visible; white-space: normal; }
+.shortcuts .cell.keybinding.recording .keybinding-label { display: none; }
+.shortcuts .keybinding-recorder {
+  width: 100%;
+  box-sizing: border-box;
+}
+.shortcuts .recorder-message {
+  color: var(--ct-inputValidation-warningForeground);
+  font-size: 12px;
+}
+.shortcuts .recorder-message:empty { display: none; }
+
+.shortcuts .empty {
+  padding: 24px 0;
+  color: var(--ct-descriptionForeground);
 }
 
 /* StatusBar */

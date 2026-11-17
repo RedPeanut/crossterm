@@ -51,7 +51,7 @@ export class Contents extends Disposable {
           this.tabContents[i] = settings;
           item.view = settings;
         } else if (item.kind === 'shortcuts') {
-          const shortcuts = new Shortcuts(null);
+          const shortcuts = new Shortcuts(null, item);
           el.appendChild(shortcuts.create());
           this.tabContents[i] = shortcuts;
           item.view = shortcuts;
