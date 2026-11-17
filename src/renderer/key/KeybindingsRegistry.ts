@@ -79,16 +79,17 @@ export const keybindingsRegistry = new KeybindingsRegistryImpl();
 /**
  * keybindings.json 항목을 resolver 입력으로 변환한다. 순서는 파일 순서를 따른다(뒤에 있을수록 우선).
  *
+ *  - `order`는 항상 `entries` 인덱스 + 1 이다. 편집 모델이 화면의 한 줄에서 원본 항목을 찾을 때 이 값을 쓴다.
  *  - 키를 파싱할 수 없는 항목은 경고를 남기고 건너뛴다.
  *  - 키 없는 제거 룰(`{ command: '-x' }`)은 chords 가 빈 항목이 된다. resolver 가 이를 "x 의 기본 키바인딩 모두 제거"로 처리한다.
  */
 export function fromUserKeybindingEntries(entries: readonly UserKeybindingEntry[]): ResolvedKeybindingItem[] {
   const items: ResolvedKeybindingItem[] = [];
-  let order = 0;
-  for (const entry of entries) {
+  entries.forEach((entry, index) => {
+    const order = index + 1;
     const rule: KeybindingRule = { id: entry.command, weight: KeybindingWeight.UserSetting, when: entry.when, args: entry.args };
     if (entry.key?.trim()) {
-      const item = toResolvedItem(rule, entry.key, /* isDefault */ false, ++order);
+      const item = toResolvedItem(rule, entry.key, /* isDefault */ false, order);
       if (item) {
         items.push(item);
       }
@@ -99,12 +100,12 @@ export function fromUserKeybindingEntries(entries: readonly UserKeybindingEntry[
         commandArgs: entry.args,
         when: NSContextKeyExpr.deserialize(entry.when),
         weight: KeybindingWeight.UserSetting,
-        order: ++order,
+        order,
         isDefault: false,
         label: '',
       });
     }
-  }
+  });
   return items;
 }
 

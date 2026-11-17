@@ -42,6 +42,7 @@ export interface KeybindingListItem {
 
 export class KeybindingService extends Disposable {
   private _resolver: KeybindingResolver | undefined;
+  private _userKeybindingEntries: readonly UserKeybindingEntry[] = [];
   private _userKeybindings: ResolvedKeybindingItem[] = [];
 
   private _currentChords: { keypress: string; label: string }[] = [];
@@ -79,9 +80,18 @@ export class KeybindingService extends Disposable {
 
   /** 사용자 키바인딩(keybindings.json 내용) 교체. 기본 바인딩보다 우선하며, `-command` 제거 룰도 여기서 받는다. */
   setUserKeybindings(entries: readonly UserKeybindingEntry[]): void {
+    this._userKeybindingEntries = entries;
     this._userKeybindings = fromUserKeybindingEntries(entries);
     this._resolver = undefined;
     this._onDidUpdateKeybindings.fire();
+  }
+
+  /**
+   * 지금 적용 중인 keybindings.json 내용.
+   * 편집창은 이 배열을 고쳐서 저장해야 한다. 사용자 키바인딩의 `order - 1`이 이 배열의 인덱스이기 때문이다.
+   */
+  getUserKeybindingEntries(): readonly UserKeybindingEntry[] {
+    return this._userKeybindingEntries;
   }
 
   /**
