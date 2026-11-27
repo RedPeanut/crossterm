@@ -1,31 +1,27 @@
 import { localize } from "../../common/nls";
-import { ListItemElem } from "../../common/Types";
+import { ListItemElem, ListItemType } from "../../common/Types";
 import { Pane, PaneOptions } from "../Pane";
 import { getService, sidebarPartServiceId } from "../Service";
 import { SidebarPartService } from "../part/SidebarPart";
 import { $ } from "../util/dom";
 import * as dom from "../util/dom";
 import { _addEventListener } from "../util/dom";
+import { renderer } from "..";
+import { DisposableStore } from "../../common/base/lifecycle";
 
-interface DetailRow {
+/** 상세 표의 한 행. apply 가 있으면 편집 가능하고, 바뀐 값을 반영한 항목 사본을 돌려준다. */
+interface DetailValueRow {
   label: string;
-  value: (item: ListItemElem) => string;
+  value: string;
+  apply?: (value: string) => ListItemElem;
+  /** 있으면 input 대신 select 로 그린다 */
+  options?: { value: string, label: string }[];
+  /** 있으면 확정 전에 검사하고, 통과하지 못하면 원래 값으로 되돌린다 */
+  validate?: (value: string) => boolean;
 }
 
-/** 상세 표에 보여줄 항목. 선택이 없으면 값은 모두 비운다. */
-const DETAIL_ROWS: DetailRow[] = [
-  { label: localize('detail.name', 'Name'), value: (item) => item.title || item.name || '' },
-  {
-    label: localize('detail.type', 'Type'),
-    value: (item) => item.type === 'remote' ? localize('detail.remote', 'Remote') :
-      item.type === 'local' ? localize('detail.local', 'Local') :
-      item.type === 'folder' ? localize('detail.folder', 'Folder') : ''
-  },
-  { label: localize('detail.host', 'Host'), value: (item) => item.url?.host || '' },
-  { label: localize('detail.username', 'Username'), value: (item) => item.url?.username || '' },
-  { label: localize('detail.port', 'Port'), value: (item) => item.url?.port ? String(item.url.port) : '' },
-  { label: localize('detail.description', 'Description'), value: (item) => item.description || '' },
-];
+/** 로컬에서 원격으로 바꿀 때 url 이 없으면 쓰는 기본값 (새 세션 만들기와 같은 값) */
+const DEFAULT_REMOTE_URL: ListItemElem['url'] = { host: '127.0.0.1', port: 22, username: '', password: '' };
 
 export class DetailPane extends Pane {
 
@@ -45,6 +41,7 @@ export class DetailPane extends Pane {
     super(parent, options);
     this.element.classList.add('detail');
     this.minimumSize = Pane.HEADER_SIZE;
+    this._register({ dispose: () => this.rowStore.dispose() });
   }
 
   renderHeader(container: HTMLElement): void {
@@ -66,21 +63,149 @@ export class DetailPane extends Pane {
 
   wrap: HTMLElement;
   /** DETAIL_ROWS 와 같은 순서의 값 셀 */
-  valueCells: HTMLElement[] | undefined;
+  valueCells: (HTMLInputElement|HTMLSelectElement)[] | undefined;
   item: ListItemElem | undefined;
 
+  table: HTMLTableElement;
+  tbody: HTMLElement;
+
+  /** 상세 값 편집이 확정되면 바뀐 항목 사본을 넘긴다. */
+  onChange: ((item: ListItemElem) => Promise<void>) | undefined;
+  /** 현재 그려진 행의 이벤트 리스너. setItem 이 다시 불리면 비운다. */
+  rowStore = new DisposableStore();
+
   /**
-   * 상세에 표시할 항목을 바꾼다. 선택이 없으면 undefined 를 넘겨 값을 비운다.
+   * 상세에 표시할 항목을 바꾼다. 선택이 없으면 undefined 를 넘긴다.
+   * 폴더/로컬/리모트/선택 없음 상황별로 보여줄 행이 다르다.
    */
   setItem(item: ListItemElem | undefined): void {
     this.item = item;
 
-    // 아직 renderBody 전이면 렌더 시점에 반영된다
-    if (!this.valueCells) return;
+    this.rowStore.dispose();
+    this.rowStore = new DisposableStore();
 
-    DETAIL_ROWS.map((row, i) => {
-      this.valueCells[i].textContent = item ? row.value(item) : '';
-    });
+    const tbody = this.tbody;
+    dom.clearNode(tbody);
+
+    if (item) {
+      const name = item.title || item.name || '';
+      const nameRow: DetailValueRow = {
+        label: localize('detail.name', 'Name'),
+        value: name,
+        apply: (v) => ({ ...item, title: v })
+      };
+
+      // 폴더는 종류를 바꿀 수 없고, 세션은 로컬/원격 중에서 고른다
+      const typeRow: DetailValueRow = item.type === 'folder'
+        ? { label: localize('detail.type', 'Type'), value: localize('detail.folder', 'Folder') }
+        : {
+          label: localize('detail.type', 'Type'),
+          value: item.type,
+          options: [
+            { value: 'local', label: localize('detail.local', 'Local') },
+            { value: 'remote', label: localize('detail.remote', 'Remote') },
+          ],
+          apply: (v) => ({ ...item, type: v as ListItemType, url: v === 'remote' ? (item.url ?? { ...DEFAULT_REMOTE_URL }) : item.url }),
+        };
+
+      if (item.type === 'folder') {
+        [
+          nameRow,
+          typeRow,
+          {
+            label: localize('detail.subItems', 'SubItems'),
+            value: String(item.children?.length ?? 0)
+          },
+        ].map((row, i) => this.appendRow(tbody, row, i));
+      } else if (item.type === 'local') {
+        [
+          nameRow,
+          typeRow,
+        ].map((row, i) => this.appendRow(tbody, row, i));
+      } else { // if (item.type === 'remote') {
+        [
+          nameRow,
+          typeRow,
+          {
+            label: localize('detail.host', 'Host'),
+            value: item.url?.host || '',
+            apply: (v: string) => ({ ...item, url: { ...item.url, host: v } })
+          },
+          {
+            label: localize('detail.port', 'Port'),
+            value: item.url?.port != null ? String(item.url.port) : '',
+            apply: (v: string) => ({ ...item, url: { ...item.url, port: Number(v) } }),
+            validate: (v: string) => /^\d+$/.test(v)
+              && 1 <= Number(v) && Number(v) <= 65535
+          },
+          {
+            label: localize('detail.username', 'Username'),
+            value: item.url?.username || '',
+            apply: (v: string) => ({ ...item, url: { ...item.url, username: v } })
+          },
+        ].map((row, i) => this.appendRow(tbody, row, i));
+      }
+    } else {
+      [
+        { label: localize('detail.subItems', 'SubItems'), value: String(renderer.sessions.length) },
+      ].map((row, i) => this.appendRow(tbody, row, i));
+    }
+  }
+
+  /**
+   * 상세 표에 한 행을 추가한다. apply 가 있으면 편집 가능한 input 이 되고,
+   * Enter/포커스 이탈 시 확정(onChange), Escape 시 원래 값으로 되돌린다.
+   */
+  appendRow(tbody: HTMLElement, row: DetailValueRow, i: number): void {
+    const tr = $('tr'), th = $('th'), td = $('td');
+    const input = (row.options ? $('select') : $('input')) as HTMLInputElement | HTMLSelectElement;
+    tr.dataset.parity = i%2 == 0 ? 'even' : 'odd';
+
+    th.textContent = row.label;
+    tr.appendChild(th);
+
+    for (const option of row.options ?? []) {
+      const el = $('option') as HTMLOptionElement;
+      el.value = option.value;
+      el.textContent = option.label;
+      input.appendChild(el);
+    }
+    input.value = row.value;
+
+    if (!row.apply) {
+      (input as HTMLInputElement).readOnly = true;
+    } else if (row.options) {
+      // select 는 고르는 즉시 확정
+      this.rowStore.add(_addEventListener(input, 'keydown', (e: KeyboardEvent) => e.stopPropagation()));
+      this.rowStore.add(_addEventListener(input, 'change', () => {
+        if (input.value !== row.value) this.onChange?.(row.apply(input.value));
+      }));
+    } else {
+      const commit = () => {
+        if (input.value === row.value) return;
+        if (row.validate && !row.validate(input.value)) {
+          input.value = row.value;
+          return;
+        }
+        this.onChange?.(row.apply(input.value));
+      };
+      this.rowStore.add(_addEventListener(input, 'keydown', (e: KeyboardEvent) => {
+        e.stopPropagation(); // 목록/전역 키바인딩으로 흘러가지 않게
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          input.blur(); // blur 에서 확정
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          input.value = row.value;
+          input.blur();
+        }
+      }));
+      this.rowStore.add(_addEventListener(input, 'blur', commit));
+    }
+    td.appendChild(input);
+    tr.appendChild(td);
+
+    tbody.appendChild(tr);
   }
 
   renderBody(container: HTMLElement): void {
@@ -108,17 +233,12 @@ export class DetailPane extends Pane {
     const wrap = this.wrap = $('.wrap');
     wrap.style.position = 'relative';
 
-    const table = $('table') as HTMLTableElement;
-    const tbody = $('tbody');
-    const valueCells: HTMLElement[] = this.valueCells = [];
+    const table = this.table = $('table') as HTMLTableElement;
+    const tbody = this.tbody = $('tbody');
 
-    DETAIL_ROWS.map((row, i) => {
-      const tr = $('tr'), th = $('th'), td = $('td');
-      tr.dataset.parity = i%2 == 0 ? 'even' : 'odd';
-      th.innerHTML = row.label;
-      tr.appendChild(th); tr.appendChild(td); tbody.appendChild(tr);
-      valueCells.push(td);
-    });
+    [
+      { label: localize('detail.subItems', 'SubItems'), value: String(renderer.sessions.length) }
+    ].map((row, i) => this.appendRow(tbody, row, i));
 
     table.appendChild(tbody);
     wrap.appendChild(table);

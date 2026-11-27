@@ -502,20 +502,23 @@ export class List extends Disposable {
   }
 
   /**
-   * 등록정보 팝업에서 바뀐 세션들을 파일에 저장하고 (이름이 바뀌면 파일 이름도 바꾼다)
+   * 등록정보 팝업/상세 영역에서 바뀐 세션(폴더는 이름만)들을 파일에 저장하고 (이름이 바뀌면 파일 이름도 바꾼다)
    * 목록을 다시 읽어 바뀐 항목들을 선택한다.
    */
   async saveProperties(items: ListItemElem[]): Promise<void> {
     const selectPaths: string[] = [];
 
     for (const item of items) {
-      if (!item.path || !item.name || item.type === 'folder') continue;
+      if (!item.path || !item.name) continue;
 
       let target = joinPath(item.path, item.name);
       try {
-        const content: Partial<ListItemElem> = { type: item.type, url: item.url };
-        if (item.description != null) content.description = item.description;
-        await fileService.writeFileAtomic(target, JSON.stringify(content, null, 2));
+        // 폴더는 저장할 내용이 없고 이름만 바꾼다
+        if (item.type !== 'folder') {
+          const content: Partial<ListItemElem> = { type: item.type, url: item.url };
+          if (item.description != null) content.description = item.description;
+          await fileService.writeFileAtomic(target, JSON.stringify(content, null, 2));
+        }
 
         const newName = item.title;
         if (newName != null && newName !== item.name) {

@@ -39,5 +39,6 @@ export class BookmarkPaneView extends PaneView {
     this.addPane(detailPane);
 
     bookmarkPane.onSelectionChange = (item) => detailPane.setItem(item);
+    detailPane.onChange = (item) => bookmarkPane.list.saveProperties([item]);
   }
 }

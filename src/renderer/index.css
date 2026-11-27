@@ -216,7 +216,44 @@ body { height: 100%; }
 }
 
 .pane-view .pane.detail tr th { width: 33%; }
-.pane-view .pane.detail tr td { padding-left: 5px; }
+.pane-view .pane.detail tr td {
+  /* padding-left: 5px;  */
+}
+
+/* .pane-view .pane.detail input {
+  width: calc(100% - 2px);
+  border: 1px solid rgb(118,118,118);
+  border-radius: 3px;
+}
+
+.pane-view .pane.detail select {
+  width: 100%;
+} */
+
+.pane-view .pane.detail input,
+.pane-view .pane.detail select {
+  box-sizing: border-box;
+  /* height: 20px; */
+  width: 100%;
+  padding: 0 4px;
+  background-color: var(--ct-input-background);
+  color: var(--ct-input-foreground);
+  border: 1px solid var(--ct-input-border);
+  border-radius: 3px;
+}
+
+.pane-view .pane.detail input:focus,
+.pane-view .pane.detail select:focus {
+  outline: none;
+  border-color: var(--ct-focusBorder);
+}
+
+/* 읽기 전용 값은 테두리 없이 글자만 보이게 */
+.pane-view .pane.detail input:read-only {
+  background: transparent;
+  border-color: transparent;
+}
+
 
 /* Detail Pane - Table Sash */
 .pane-view .pane.detail .table-sash {
