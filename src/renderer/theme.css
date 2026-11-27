@@ -42,7 +42,8 @@
   --ct-menu-separatorBackground: var(--ct-widget-border);
   --ct-menu-selectionBackground: var(--ct-focusBorder);
   --ct-menu-selectionForeground: white;
-  --ct-menu-disabledForeground: lightgray;
+  --ct-menu-foreground: lightgray;
+  --ct-menu-disabledForeground: var(--ct-disabledForeground); /* rgb(110,110,110) */
 
   /* ActivityBar */
   --ct-activityBar-border: var(--ct-border);
@@ -184,6 +185,7 @@
   /* TitleBar, Menubar, Menu */
   --ct-titleBar-hoverBackground: rgba(0, 0, 0, 0.1);
   --ct-menubar-foreground: rgb(59, 59, 59);
+  --ct-menu-foreground: black;
   --ct-menu-disabledForeground: rgb(160, 160, 160);
 
   /* ActivityBar */

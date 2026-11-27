@@ -340,6 +340,7 @@ body { height: 100%; }
   list-style: none;
   position: relative;
   align-items: center;
+  color: var(--ct-menu-foreground);
 }
 
 .menubar .button ul li a { display: flex;
