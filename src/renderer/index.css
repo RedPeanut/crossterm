@@ -1,5 +1,7 @@
 /* Common */
 * { margin: 0; padding: 0; user-select: none; }
+*, *:before, *:after { box-sizing: border-box; }
+
 html { height: 100%; color: var(--ct-foreground); }
 body { height: 100%; }
 .scrollable { overflow-y: auto; }
@@ -232,7 +234,6 @@ body { height: 100%; }
 
 .pane-view .pane.detail input,
 .pane-view .pane.detail select {
-  box-sizing: border-box;
   /* height: 20px; */
   width: 100%;
   padding: 0 4px;
@@ -600,7 +601,6 @@ body { height: 100%; }
 
 .sidebar .list .indent .guide {
   display: inline-block;
-  box-sizing: border-box;
   height: 100%;
   border-left: 1px solid transparent;
   /* opacity: 0; */
@@ -881,7 +881,6 @@ body { height: 100%; }
 .settings .search {
   width: 100%;
   max-width: 640px;
-  box-sizing: border-box;
 }
 
 .settings .body {
@@ -952,7 +951,7 @@ body { height: 100%; }
 }
 
 .settings input.control[type="text"],
-.settings input.control[type="number"] { width: 100%; max-width: 320px; box-sizing: border-box; }
+.settings input.control[type="number"] { width: 100%; max-width: 320px; }
 .settings select.control { min-width: 200px; }
 .settings input.control[type="checkbox"] { height: auto; }
 
@@ -994,7 +993,6 @@ body { height: 100%; }
 .shortcuts .search {
   width: 100%;
   max-width: 640px;
-  box-sizing: border-box;
   user-select: text;
 }
 
@@ -1074,7 +1072,6 @@ body { height: 100%; }
 .shortcuts .cell.keybinding.recording .keybinding-label { display: none; }
 .shortcuts .keybinding-recorder {
   width: 100%;
-  box-sizing: border-box;
 }
 .shortcuts .recorder-message {
   color: var(--ct-inputValidation-warningForeground);
@@ -1090,7 +1087,7 @@ body { height: 100%; }
 /* StatusBar */
 .part.statusbar {
   height: 17px;
-  width: calc(100% - 16px);
+  width: 100%;
   display: flex;
   /* background-color: purple; */
   padding: 0 8px;
@@ -1126,7 +1123,6 @@ body { height: 100%; }
   overflow: hidden;
   text-align: left;
   width: 100%;
-  box-sizing: border-box;
   padding: 5px;
   font-size: 12px;
   line-height: 17px;
