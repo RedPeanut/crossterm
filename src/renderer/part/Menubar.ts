@@ -298,7 +298,8 @@ export class Menubar extends Disposable implements MenubarService {
 
         if (item.enabled && item.clickable && item.commandId) {
           const commandId = item.commandId;
-          store.add(_addEventListener(a, 'click', () => {
+          store.add(_addEventListener(a, 'click', (e: MouseEvent) => {
+            e.stopPropagation();
             this.commandService.executeCommand(commandId)
               .catch (err => console.error(`[menubar] command '${commandId}' failed`, err));
           }));
@@ -470,6 +471,7 @@ export class Menubar extends Disposable implements MenubarService {
       this.normalButtons.push(button);
 
       store.add(_addEventListener(button, 'click', (e) => {
+        if ((e.target as HTMLElement).closest('.menubox')) return;
         (e.currentTarget as HTMLElement).classList.toggle('on');
       }));
 
