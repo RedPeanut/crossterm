@@ -703,14 +703,45 @@ body { height: 100%; }
 .tabs {
   display: flex;
   height: 35px;
-  /* overflow: hidden; */
+  position: relative;
 }
 
-/* .tabs .tablist {} */
+/* Tabs - Scroll */
+.tabs .scrollable {
+  overflow: hidden;
+  display: flex;
+  flex: 1;
+}
+
+.tabs .scrollbar {
+  position: absolute;
+  bottom: 0; height: 3px;
+  width: calc(100% - 16 * 2px); /* arrow width*2 */
+  /* background-color: rgb(208,208,208); */
+}
+.tabs .scrollbar.visible { display: block; }
+.tabs .scrollbar.invisible { display: none; }
+
+.tabs .scrollbar .slider {
+  position: absolute;
+  left: 0; top: 0; height: 3px;
+  background-color: rgb(121 121 121 / 40%);
+}
+
+.tabs .arrow {
+  display: none;
+  align-items: center;
+  /* background-color: rgb(208,208,208);
+  border-style: solid;
+  border-color: rgb(176,176,176); */
+}
+.tabs .arrow.disabled { color: #999; }
+.tabs .arrow.left { border-width: 0 1px 1px 0; }
+.tabs .arrow.right { border-width: 0 0 1px 1px; }
 
 .tabs .tab {
   flex: 1 1 0%;
-  min-width: 0;
+  min-width: 120px;
   border-right: 1px solid var(--ct-tab-border);
   background-color: var(--ct-tab-inactiveBackground);
   /* width: 120px; */

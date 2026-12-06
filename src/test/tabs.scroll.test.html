@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>test tabs scroll</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vscode/codicons@latest/dist/codicon.css" />
+<!-- <script src="http://code.jquery.com/jquery-1.7.2.min.js"></script> -->
+<style>
+* {
+  margin: 0; padding: 0;
+  /* border: 1px solid black; */
+}
+*, *:before, *:after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+body { display: flex; }
+.area.left {
+  width: 20%;
+  height: 100%;
+  border: 1px solid black;
+}
+.area.right {
+  width: 80%;
+  height: 100%;
+  border: 1px solid black;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  position: relative;
+}
+
+/* Tabs - Scroll */
+.tabs .scrollable {
+  overflow: hidden;
+  display: flex;
+  flex: 1;
+}
+
+.tabs .scrollbar {
+  position: absolute;
+  bottom: 0; height: 3px;
+  width: calc(100% - 16 * 2px); /* arrow width*2 */
+}
+
+.tabs .scrollbar.visible { display: block; }
+.tabs .scrollbar.invisible { display: none; }
+
+.tabs .scrollbar .slider {
+  position: absolute;
+  left: 0; top: 0; height: 3px;
+  background-color: rgb(121 121 121 / 40%);
+}
+
+.tabs .arrow {
+  display: none;
+  align-items: center;
+}
+
+.tabs .tab {
+  flex: 1 1 0%;
+  min-width: 120px;
+  border: 1px solid black;
+}
+
+.tabs .tab .label {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+</style>
+</head>
+
+<body>
+<div class="area left">
+</div>
+<div class="area right">
+  <div class="tabs">
+    <div class="arrow left codicon codicon-triangle-left"></div>
+    <div class="scrollable">
+      <div class="tab"><div class="label">짧은이름</div></div>
+      <div class="tab"><div class="label">짧은이름짧은이름</div></div>
+      <div class="tab"><div class="label">긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다</div></div>
+      <div class="tab"><div class="label">긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다</div></div>
+      <div class="tab"><div class="label">긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다</div></div>
+      <div class="tab"><div class="label">긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다</div></div>
+      <div class="tab"><div class="label">긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다</div></div>
+      <div class="tab"><div class="label">긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다긴이름이들어갑니다</div></div>
+    </div>
+    <div class="scrollbar horizontal visible">
+      <div class="slider"></div>
+    </div>
+    <div class="arrow right codicon codicon-triangle-right"></div>
+  </div>
+</div>
+
+<script type="text/javascript">
+
+class Tabs {
+
+  scrollable/* : HTMLElement */;
+  scrollbar_h/* : HTMLElement */;
+  slider/* : HTMLElement */;
+  arrow_left/* : HTMLElement */;
+  arrow_right/* : HTMLElement */;
+
+  constructor() {
+    const scrollable = this.scrollable = document.querySelector('.scrollable');
+    const scrollbar_h = this.scrollbar_h = document.querySelector('.scrollbar');
+    const slider = this.slider = document.querySelector('.slider');
+    const arrow_left = this.arrow_left = document.querySelector('.arrow.left');
+    const arrow_right = this.arrow_right = document.querySelector('.arrow.right');
+
+    scrollbar_h.style.left = `${16}px`;
+    setTimeout(() => this.setScrollVisibility(), 10);
+  }
+
+  setScrollVisibility() {
+    const {
+      clientLeft, clientTop, clientWidth, clientHeight,
+      scrollLeft, scrollTop, scrollWidth, scrollHeight,
+      offsetLeft, offsetTop, offsetWidth, offsetHeight
+    } = this.scrollable;
+
+    console.log('scrollWidth =', scrollWidth);
+    console.log('clientWidth =', clientWidth);
+
+    if(scrollWidth > clientWidth) {
+      this.arrow_left.style.display = 'flex';
+      this.arrow_right.style.display = 'flex';
+      this.scrollbar_h.classList.remove('invisible');
+      this.scrollbar_h.classList.add('visible');
+
+      // reload after display arrow
+      const {
+        clientLeft, clientTop, clientWidth, clientHeight,
+        scrollLeft, scrollTop, scrollWidth, scrollHeight,
+        offsetLeft, offsetTop, offsetWidth, offsetHeight
+      } = this.scrollable;
+
+      console.log(`clientWidth = ${clientWidth}, scrollWidth = ${scrollWidth}`);
+      // console.log((clientWidth / scrollWidth * 100).toFixed(2) + '%');
+      this.slider.style.width = (clientWidth / scrollWidth * 100).toFixed(2) + '%';
+
+      console.log(`scrollLeft = ${scrollLeft}`);
+      this.arrow_left.classList.add('disabled');
+      this.arrow_right.classList.remove('disabled');
+    } else {
+      this.arrow_left.style.display = 'none';
+      this.arrow_right.style.display = 'none';
+      this.scrollbar_h.classList.remove('visible');
+      this.scrollbar_h.classList.add('invisible');
+    }
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  // 여기에 실행할 코드 작성
+  const tabs = new Tabs();
+
+});
+
+</script>
+
+</body>
+</html>
