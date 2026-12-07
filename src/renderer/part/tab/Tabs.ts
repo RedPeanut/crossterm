@@ -38,6 +38,10 @@ export class Tabs extends Disposable {
       scrollable.appendChild(tab.create());
     });
 
+    this.tabs.map((tab, i) => {
+      tab.setTabs(this.tabs);
+    });
+
     // delegate scroll to mouse wheel event for window support (throttling is better?)
     this._register(_addEventListener(scrollable, 'wheel', (e: WheelEvent) => {
       let deltaX: number, deltaY: number;

@@ -20,6 +20,7 @@ export class Tab extends Disposable {
   // item: RenderTerminalItem;
   item: TabItem;
   // sessionPartService: SessionPartService;
+  tabs: Tab[];
 
   constructor(parent: HTMLElement, item: TabItem) {
     super();
@@ -28,27 +29,147 @@ export class Tab extends Disposable {
     // this.sessionPartService = getService(sessionPartServiceId);
   }
 
-  onMouseDown(e: any) {
+  setTabs(tabs: Tab[]) { this.tabs = tabs; }
+
+  onMouseDown(e: MouseEvent) {
     (getService(sessionPartServiceId) as SessionPartService).setActiveTab(this.item);
   }
 
-  onDragStart(e: any): void {
+  onDragStart(e: DragEvent): void {
     console.log('onDragStart event is called...');
     // console.log('e =', e);
-    e.dataTransfer.setData('text', this.item.uid);
+    e.dataTransfer.setData('text/plain', this.item.uid);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setDragImage(this.element, 0, 0);
+
     (getService(sessionPartServiceId) as SessionPartService).makeOverlayVisible(true);
   }
 
-  onDragEnter(e: any): void {}
-  onDragLeave(e: any): void {}
+  onDragEnter(e: any): void {
+    e.preventDefault();
+  }
 
-  onDragEnd(e: any): void {
+  getTabDragOverLocation(e: DragEvent): 'left' | 'right' {
+    const rect = this.element.getBoundingClientRect();
+    const offsetXRelativeToParent = e.clientX - rect.left;
+    return offsetXRelativeToParent <= rect.width / 2 ? 'left' : 'right';
+  }
+
+  computeDropTarget(e: DragEvent): { leftElement: HTMLElement | undefined; rightElement: HTMLElement | undefined } | undefined {
+    const isLeftSideOfTab = this.getTabDragOverLocation(e) === 'left';
+    const index = this.tabs.findIndex((v: Tab, i: number) => v.item.uid === this.item.uid);
+    // const isLastTab = index === this.container.children.length - 1;
+    const isLastTab = index === this.tabs.length - 1;
+    const isFirstTab = index === 0;
+
+    // Before first tab
+    if(isLeftSideOfTab && isFirstTab) {
+      return { leftElement: undefined, rightElement: this.element };
+    }
+
+    // After last tab
+    if(!isLeftSideOfTab && isLastTab) {
+      return { leftElement: this.element, rightElement: undefined };
+    }
+
+    // Between two tabs
+    const tabBefore = isLeftSideOfTab ? this.element.previousElementSibling : this.element;
+    const tabAfter = isLeftSideOfTab ? this.element : this.element.nextElementSibling;
+
+    return { leftElement: tabBefore as HTMLElement, rightElement: tabAfter as HTMLElement };
+  }
+
+  dropTarget: { leftElement: HTMLElement | undefined; rightElement: HTMLElement | undefined } | undefined;
+  updateDropTarget(newTarget: { leftElement: HTMLElement | undefined; rightElement: HTMLElement | undefined } | undefined): void {
+    const oldTargets = this.dropTarget;
+    if(oldTargets === newTarget || oldTargets && newTarget && oldTargets.leftElement === newTarget.leftElement && oldTargets.rightElement === newTarget.rightElement) {
+      return;
+    }
+
+    const dropClassLeft = 'drop-target-left';
+    const dropClassRight = 'drop-target-right';
+
+    if(oldTargets) {
+      oldTargets.leftElement?.classList.remove(dropClassLeft);
+      oldTargets.rightElement?.classList.remove(dropClassRight);
+    }
+
+    if(newTarget) {
+      newTarget.leftElement?.classList.add(dropClassLeft);
+      newTarget.rightElement?.classList.add(dropClassRight);
+    }
+
+    this.dropTarget = newTarget;
+  }
+
+  updateDropFeedback(e: DragEvent, isDND: boolean): void {
+    let dropTarget;
+    if(isDND) {
+      dropTarget = this.computeDropTarget(e);
+    } else {
+      dropTarget = undefined;
+    }
+    this.updateDropTarget(dropTarget);
+  }
+
+  onDragLeave(e: DragEvent): void {
+    this.updateDropFeedback(e, false);
+  }
+
+  onDragEnd(e: DragEvent): void {
     console.log('onDragEnd event is called...');
+    this.updateDropFeedback(e, false);
     (getService(sessionPartServiceId) as SessionPartService).makeOverlayVisible(false);
   }
 
-  onDragOver(e: any): void {}
-  onDrop(e: any): void {}
+  onDragOver(e: DragEvent): void {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    this.updateDropFeedback(e, true);
+  }
+
+  onDrop(e: DragEvent): void {
+    // console.log('onDrop is called ..');
+    e.preventDefault();
+    e.stopPropagation();
+    const uid = e.dataTransfer.getData('text/plain');
+    const isRight = this.getTabDragOverLocation(e) === 'right';
+
+    this.updateDropFeedback(e, false);
+
+    // move tab
+    const src = findItemById(wrapper.tree, 0, [], uid);
+    const dst = findItemById(wrapper.tree, 0, [], this.item.uid);
+    if (!src || !dst || uid === this.item.uid) return;
+
+    let to = dst.pos + (isRight ? 1 : 0);
+    // 같은 그룹에서 앞쪽 탭을 뒤로 옮기면 splice로 하나가 빠지므로 보정
+    if (src.group === dst.group && src.pos < to) to--;
+
+    src.group.splice(src.pos, 1);
+    dst.group.splice(to, 0, src.item);
+
+    // 다른 그룹으로 옮겼다면 selected 정리 + 비어버린 원래 그룹 제거
+    if (src.group !== dst.group) {
+      dst.group.forEach(t => t.selected = false);
+      src.item.selected = true;
+      if (src.group.length === 0) {
+        src.splitItem.list.splice(src.index[src.index.length - 1], 1);
+        // + close 때와 동일한 cleanSingleSplitItemOnce / tree 정리
+      } else if (!src.group.some(t => t.selected)) {
+        src.group[Math.min(src.pos, src.group.length - 1)].selected = true;
+      }
+    }
+
+    // recreate + layout (onClick_closeBtn 하단과 동일)
+    const bodyLayoutService: BodyLayoutService = getService(bodyLayoutServiceId);
+    const sessionPartService: SessionPartService = getService(sessionPartServiceId);
+    bodyLayoutService.recreate();
+    bodyLayoutService.layout(0, 0); // not use param
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      sessionPartService.fit();
+    }));
+  }
 
   /**
    * 탭(터미널)을 닫는다.
