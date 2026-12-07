@@ -9,7 +9,7 @@ import { Parts, MainLayoutService, MainLayout } from './MainLayout';
 import { getClientArea } from '../util/dom';
 import { activitybarPartServiceId, bodyLayoutServiceId, getService, mainLayoutServiceId, Service, sessionPartServiceId, setService, sidebarPartServiceId } from '../Service';
 import { ActivitybarItem } from '../part/item/ActivitybarItem';
-import { BookmarkPaneView } from '../paneView/BookmarkPaneView';
+import { SessionsPaneView } from '../paneView/SessionsPaneView';
 import { SamplePaneView } from '../paneView/SamplePaneView';
 import { TabItem } from '../Types';
 import { wrapper } from '../globals';
@@ -220,10 +220,10 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
   inflate(): void {
     const items = [
       {
-        title: localize('bodyLayout.bookmarks', 'Bookmarks'),
-        id: 'activitybar-item.bookmark',
-        paneView: new BookmarkPaneView(),
-        codicon: 'bookmark',
+        title: localize('bodyLayout.sessions', 'Manage Sessions'),
+        id: 'activitybar-item.session',
+        paneView: new SessionsPaneView(),
+        codicon: 'new-session', // 'bookmark',
         onClick: (e: any) => {
           // console.log('onClick is called ..');
 
@@ -245,7 +245,7 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
 
           // sidebar part
           const activePaneView = this.sidebarPart.activePaneView;
-          if (activePaneView instanceof BookmarkPaneView) {
+          if (activePaneView instanceof SessionsPaneView) {
             this.sidebarPart.hideActivePaneView();
             // this.setPartHidden(true, Parts.SIDEBAR_PART);
             this.setSidebarHidden(true);

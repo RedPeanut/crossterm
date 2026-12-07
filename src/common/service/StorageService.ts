@@ -22,7 +22,7 @@ const layoutStateValue = {
   sidebar_size: 240, // SIDEBAR_WIDTH
 
   paneview: [
-    { name: 'bookmark', collapsed: [ false, false ], sizeType: [ 'fill_parent', null ], size: [ null, 200 ], preferredHeight: [ null, 200 ] },
+    { name: 'sessions', collapsed: [ false, false ], sizeType: [ 'fill_parent', null ], size: [ null, 200 ], preferredHeight: [ null, 200 ] },
     { name: 'sample', collapsed: [ false ], sizeType: [ 'fill_parent' ], size: [ null ] }
   ],
 };

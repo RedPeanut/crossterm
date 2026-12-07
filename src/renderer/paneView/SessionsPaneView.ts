@@ -3,30 +3,30 @@ import { ListPane } from "../pane/ListPane";
 import { DetailPane } from "../pane/DetailPane";
 import { PaneView } from "../PaneView";
 
-export class BookmarkPaneView extends PaneView {
-  static ID = 'pane-view.bookmark';
+export class SessionsPaneView extends PaneView {
+  static ID = 'pane-view.sessions';
 
   constructor() {
-    super({ id: BookmarkPaneView.ID });
+    super({ id: SessionsPaneView.ID });
   }
 
   override create(parent: HTMLElement): void {
     super.create(parent);
-    this.element.classList.add('bookmark');
+    this.element.classList.add('sessions');
 
-    // const initialValue = renderer.initial_value.paneview.find((v) => v.name == 'bookmark');
-    const initialValue = renderer.layoutState.paneview.find((v) => v.name == 'bookmark');
+    // const initialValue = renderer.initial_value.paneview.find((v) => v.name == 'sessions');
+    const initialValue = renderer.layoutState.paneview.find((v) => v.name == 'sessions');
     enum IDX { LIST, DETAIL };
 
-    const bookmarkPane = new ListPane(null, {
+    const listPane = new ListPane(null, {
       collapsed: initialValue.collapsed[IDX.LIST],
       sizeType: initialValue.sizeType[IDX.LIST],
       size: initialValue.size[IDX.LIST],
       // preferredWidth: initialValue.preferredWidth[IDX.LIST],
       preferredHeight: initialValue.preferredHeight[IDX.LIST],
     });
-    bookmarkPane.render();
-    this.addPane(bookmarkPane);
+    listPane.render();
+    this.addPane(listPane);
 
     const detailPane = new DetailPane(null, {
       collapsed: initialValue.collapsed[IDX.DETAIL],
@@ -38,7 +38,7 @@ export class BookmarkPaneView extends PaneView {
     detailPane.render();
     this.addPane(detailPane);
 
-    bookmarkPane.onSelectionChange = (item) => detailPane.setItem(item);
-    detailPane.onChange = (item) => bookmarkPane.list.saveProperties([item]);
+    listPane.onSelectionChange = (item) => detailPane.setItem(item);
+    detailPane.onChange = (item) => listPane.list.saveProperties([item]);
   }
 }

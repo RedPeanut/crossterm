@@ -63,7 +63,7 @@
   "detail.description": "설명",
   "detail.title": "세부 정보",
   "detail.subItems": "하위항목",
-  "bodyLayout.bookmarks": "북마크",
+  "bodyLayout.sessions": "세션 관리",
   "term.broadcastInputOn": "입력 브로드캐스트: 켜짐 (클릭하여 제외)",
   "term.broadcastInputOff": "입력 브로드캐스트: 꺼짐 (클릭하여 포함)",
   "statusbar.size": "크기: {0}x{1}",
