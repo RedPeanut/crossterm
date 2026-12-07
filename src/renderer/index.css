@@ -725,7 +725,7 @@ body { height: 100%; }
 .tabs .scrollbar .slider {
   position: absolute;
   left: 0; top: 0; height: 3px;
-  background-color: rgb(121 121 121 / 40%);
+  background-color: var(--ct-scrollbarSlider-background);
 }
 
 .tabs .arrow {
@@ -735,7 +735,7 @@ body { height: 100%; }
   border-style: solid;
   border-color: rgb(176,176,176); */
 }
-.tabs .arrow.disabled { color: #999; }
+.tabs .arrow.disabled { color: var(--ct-disabledForeground); }
 .tabs .arrow.left { border-width: 0 1px 1px 0; }
 .tabs .arrow.right { border-width: 0 0 1px 1px; }
 
@@ -768,7 +768,7 @@ body { height: 100%; }
 	top: 0;
 	height: 100%;
 	width: 1px;
-	background-color: rgb(88,157,229);
+	background-color: var(--ct-tab-dragAndDropBorder);
 }
 
 .tabs .tab.drop-target-right::before { left: 0; }

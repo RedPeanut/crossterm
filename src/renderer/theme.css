@@ -68,6 +68,7 @@
   --ct-tab-inactiveBackground: var(--ct-background);
   --ct-tab-activeBackground: rgb(31, 31, 31);
   --ct-tab-activeBorderTop: var(--ct-focusBorder);
+  --ct-tab-dragAndDropBorder: rgb(88, 157, 229);
 
   /* Session status dot */
   --ct-sessionStatus-connecting: rgb(200, 200, 60);
@@ -204,6 +205,7 @@
 
   /* Tabs */
   --ct-tab-activeBackground: white;
+  --ct-tab-dragAndDropBorder: var(--ct-focusBorder);
 
   /* Session status dot */
   --ct-sessionStatus-connecting: rgb(191, 136, 3);
