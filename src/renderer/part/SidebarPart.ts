@@ -29,15 +29,19 @@ export class SidebarPart extends Part implements SidebarPartService {
     this.activePaneView && this.activePaneView.layout(width, height);
   }
 
+  /**
+   * sash 드래그로 사이드바가 접히거나(snap) 다시 펼쳐질 때 불린다.
+   * 액티비티바 체크 상태와 activePaneView를 함께 맞춰야, 이후 아이콘 클릭 토글이
+   * (BodyLayout의 onClick은 activePaneView 유무로 열림/닫힘을 판단한다) 올바르게 동작한다.
+   */
   override snapped(visible: boolean) {
+    const activitybarPartService = getService(activitybarPartServiceId) as ActivitybarPartService;
     if (visible) {
-      const activitybarPartService = getService(activitybarPartServiceId) as ActivitybarPartService;
       activitybarPartService.restoreActiveItem();
-      // this.restoreActivePanel();
+      this.restoreActivePaneView();
     } else {
-      const activitybarPartService = getService(activitybarPartServiceId) as ActivitybarPartService;
       activitybarPartService.hideActiveItem();
-      // this.hideActivePanel();
+      this.hideActivePaneView();
     }
     // (getService(mainLayoutServiceId) as MainLayout).layout(); // not working properly
   }
@@ -147,6 +151,16 @@ export class SidebarPart extends Part implements SidebarPartService {
     this.lastActivePaneView = paneView;
     this.activePaneView = undefined;
     return paneView;
+  }
+
+  /** hideActivePaneView()로 숨긴 pane view를 다시 보인다. 제목은 숨기기 전 그대로 둔다. */
+  restoreActivePaneView(): void {
+    const paneView = this.lastActivePaneView;
+    if (!paneView || this.activePaneView)
+      return;
+
+    const label = this.titleArea.querySelector('h2.label');
+    this.showPaneView(label.textContent, paneView);
   }
 
   override create(): void {
