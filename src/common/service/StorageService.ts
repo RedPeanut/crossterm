@@ -15,23 +15,51 @@
   ],
 } */
 
-const layoutStateValue = {
-  window_size: { width: 800, height: 600 },
+/**
+ * 'layoutState' 키의 기본값. 처음 실행해 저장된 값이 없을 때 쓴다.
+ * 호출하는 쪽에서 값을 고쳐 쓰므로(예: window_size) 매번 새 객체를 만들어 돌려준다.
+ */
+export function createDefaultLayoutState() {
+  return {
+    window_size: { width: 800, height: 600 },
 
-  sidebar_visible: true,
-  sidebar_size: 240, // SIDEBAR_WIDTH
+    sidebar_visible: true,
+    sidebar_size: 240, // SIDEBAR_WIDTH
 
-  paneview: [
-    { name: 'sessions', collapsed: [ false, false ], sizeType: [ 'fill_parent', null ], size: [ null, 200 ], preferredHeight: [ null, 200 ] },
-    { name: 'sample', collapsed: [ false ], sizeType: [ 'fill_parent' ], size: [ null ] }
-  ],
-};
+    paneview: [
+      { name: 'sessions', collapsed: [ false, false ], sizeType: [ 'fill_parent', null ], size: [ null, 200 ], preferredHeight: [ null, 200 ] },
+      { name: 'sample', collapsed: [ false ], sizeType: [ 'fill_parent' ], size: [ null ] }
+    ],
+  };
+}
 
-export type LayoutStateType = typeof layoutStateValue;
+export type LayoutStateType = ReturnType<typeof createDefaultLayoutState>;
 
-const treeViewState = {focus:[],selection:[],expanded:["r1::c11","r3::c32::cc321"]};
+export interface TreeViewStateType {
+  focus?: string[];
+  selection?: string[];
+  expanded: string[];
+}
 
-export type TreeViewStateType = typeof treeViewState;
+/** 'treeViewState' 키의 기본값. 처음엔 펼쳐진 폴더가 없다. */
+export function createDefaultTreeViewState(): TreeViewStateType {
+  return { expanded: [] };
+}
+
+/**
+ * 저장된 JSON 문자열을 읽는다. 값이 없거나(첫 실행) 깨져서 파싱할 수 없으면 기본값을 쓴다.
+ */
+export async function getStoredJson<T>(storageService: StorageService, key: string, createDefault: () => T): Promise<T> {
+  const raw = await storageService.get<string>(key);
+  if (raw) {
+    try {
+      return JSON.parse(raw) as T;
+    } catch (e) {
+      console.warn(`[StorageService] '${key}' 값을 파싱할 수 없어 기본값을 사용한다.`, e);
+    }
+  }
+  return createDefault();
+}
 
 export interface StorageService {
   getall(): Promise<unknown[]>;

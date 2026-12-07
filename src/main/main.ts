@@ -20,7 +20,7 @@ import { TerminalLocal } from './terminal/TerminalLocal';
 import { TerminalSsh } from './terminal/TerminalSsh';
 import { TerminalBase, TerminalBaseOptions } from './terminal/TerminalBase';
 // import PotDb from 'potdb';
-import default_configs, { ConfigsType } from '../common/configs';
+// import default_configs, { ConfigsType } from '../common/configs';
 import { clamp } from '../common/util/numbers';
 import { MainFileService } from './service/MainFileService';
 import { fileServiceId, setService, storageServiceId, configurationServiceId, appServiceId, environmentServiceId, getService, dialogServiceId, userKeybindingsServiceId } from './Service';
@@ -39,7 +39,7 @@ import { ConfigurationServiceChannel } from './ipc/ConfigurationServiceChannel';
 import { MainUserKeybindingsService } from './service/MainUserKeybindingsService';
 import { UserKeybindingsServiceChannel } from './ipc/UserKeybindingsServiceChannel';
 import { UserKeybindingsService } from '../common/service/UserKeybindingsService';
-import { StorageService } from '../common/service/StorageService';
+import { createDefaultLayoutState, getStoredJson, StorageService } from '../common/service/StorageService';
 import { MainDialogService } from './service/MainDialogService';
 import { ExportService } from './service/ExportService';
 import { ImportService } from './service/ImportService';
@@ -120,7 +120,7 @@ class MainWindow extends Disposable {
     // const initial_value = await db.dict.cfg.get(key, default_configs[key]);
 
     const storageService = getService(storageServiceId) as StorageService;
-    const layoutState = JSON.parse(await storageService.get<string>('layoutState'));
+    const layoutState = await getStoredJson(storageService, 'layoutState', createDefaultLayoutState);
 
     const minWidth = 800;
     const minHeight = 600;

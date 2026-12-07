@@ -11,12 +11,12 @@ import { MainLayout, MainLayoutService } from './layout/MainLayout';
 import { domContentLoaded } from './util/dom';
 
 import { ElectronHandler } from '../main/preload';
-import { ConfigsInitialValueType } from '../common/configs';
+// import { ConfigsInitialValueType } from '../common/configs';
 // import { ListItemElem } from './component/List';
 import { RenderStorageService } from './service/RenderStorageService';
 import { configurationServiceId, setService, storageServiceId, userKeybindingsServiceId } from './Service';
 import { ListItemElem } from '../common/Types';
-import { LayoutStateType, StorageService, TreeViewStateType } from '../common/service/StorageService';
+import { createDefaultLayoutState, createDefaultTreeViewState, getStoredJson, LayoutStateType, StorageService, TreeViewStateType } from '../common/service/StorageService';
 
 import './globals';
 import './key/keybindings';
@@ -92,8 +92,8 @@ export class Renderer {
     // this.list = await window.ipc.invoke('config get', 'list');
     this.sessions = await window.ipc.invoke('read sessions dir');
     this.sessionsDir = await window.ipc.invoke('get sessions dir');
-    this.layoutState = JSON.parse(await storageService.get<string>('layoutState'));
-    this.treeViewState = JSON.parse(await storageService.get<string>('treeViewState'));
+    this.layoutState = await getStoredJson(storageService, 'layoutState', createDefaultLayoutState);
+    this.treeViewState = await getStoredJson(storageService, 'treeViewState', createDefaultTreeViewState);
   }
 
   static THEME_KEY = 'workbench.colorTheme';
