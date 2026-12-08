@@ -5,7 +5,8 @@ import { SplitView, SplitViewItem, SplitViewItemView, MappedSashEvent } from '..
 import { Part, PartOptions } from '../Part';
 import { GroupView } from './view/GroupView';
 import { OrientationView } from './view/OrientationView';
-import { Service, sessionPartServiceId, setService } from '../Service';
+import { bodyLayoutServiceId, getService, Service, sessionPartServiceId, setService } from '../Service';
+import type { BodyLayoutService } from '../layout/BodyLayout';
 // import { RenderTerminalItem } from '../../common/Types';
 import { RenderTerminalItem } from '../Types';
 import { wrapper } from '../globals';
@@ -37,9 +38,9 @@ export class SessionPart extends Part implements SessionPartService {
     }
   }
 
-  override onDidChange(mappedEvent: MappedSashEvent): void {
-    console.log('onDidChange is called .., mappedEvent =', mappedEvent);
-    // save sidebar size in here
+  /** 사이드바와 세션 사이 sash는 SessionPart에 붙어 있다. 드래그가 끝나거나(snap 포함) 더블클릭 reset 시 사이드바 상태를 저장한다. */
+  override onDidChange(mappedEvent?: MappedSashEvent): void {
+    (getService(bodyLayoutServiceId) as BodyLayoutService).saveSidebarState();
   }
 
   /* layoutContainer(offset: number): void {

@@ -53,11 +53,13 @@ export class SidebarPart extends Part implements SidebarPartService {
   constructor(options: SidebarPartOptions) {
     super(options);
     // this.size = renderer.initial_value.sidebar_size;
-    this.size = renderer.layoutState.sidebar_size;
     this.minimumSize = 120;
     this.border = true;
     this.sashEnablement = false;
     this.preferredWidth = 240;
+    // 저장된 폭이 최소폭보다 작으면(예전 버전이 숨김 상태의 0을 저장한 경우 등) 기본 폭으로 시작한다.
+    const savedSize = renderer.layoutState.sidebar_size;
+    this.size = savedSize >= this.minimumSize ? savedSize : this.preferredWidth;
     setService(sidebarPartServiceId, this);
   }
 

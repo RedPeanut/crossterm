@@ -7,13 +7,15 @@ import { SessionPart, SessionPartService } from '../part/SessionPart';
 import { Orientation } from '../component/Sash';
 import { Parts, MainLayoutService, MainLayout } from './MainLayout';
 import { getClientArea } from '../util/dom';
-import { activitybarPartServiceId, bodyLayoutServiceId, getService, mainLayoutServiceId, Service, sessionPartServiceId, setService, sidebarPartServiceId } from '../Service';
+import { activitybarPartServiceId, bodyLayoutServiceId, getService, mainLayoutServiceId, Service, sessionPartServiceId, setService, sidebarPartServiceId, storageServiceId } from '../Service';
 import { ActivitybarItem } from '../part/item/ActivitybarItem';
 import { SessionsPaneView } from '../paneView/SessionsPaneView';
 import { SamplePaneView } from '../paneView/SamplePaneView';
 import { TabItem } from '../Types';
 import { wrapper } from '../globals';
 import { findItemById, findActiveItem } from '../utils';
+import { renderer } from '..';
+import { StorageService } from '../../common/service/StorageService';
 
 export interface BodyLayoutOptions {}
 
@@ -23,6 +25,7 @@ export interface BodyLayoutService extends Service {
   recreate(): void;
   layout(offset: number, size: number): void;
   openItem(item: TabItem): void;
+  saveSidebarState(): void;
 }
 
 export class BodyLayout extends Layout implements BodyLayoutService, SplitViewItemView {
@@ -109,17 +112,37 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
     this.parent && this.parent.appendChild(this.container);
   }
 
-  setSidebarHidden(hidden: boolean): void {
-    let found = false, i = 0;
-    for (; i < this.splitView.viewItems.length; i++) {
-      if (this.splitView.viewItems[i].view === this.sidebarPart) {
-        found = true;
-        break;
-      }
-    }
+  findSidebarIndex(): number {
+    return this.splitView.viewItems.findIndex((item) => item.view === this.sidebarPart);
+  }
 
-    if (found)
-      this.splitView.setViewVisible(i, !hidden);
+  setSidebarHidden(hidden: boolean): void {
+    const index = this.findSidebarIndex();
+    if (index < 0)
+      return;
+
+    this.splitView.setViewVisible(index, !hidden);
+    this.saveSidebarState();
+  }
+
+  /**
+   * 사이드바의 폭과 표시 여부를 layoutState에 저장한다.
+   * 숨겨진 동안 view.size는 0이므로, 폭은 다시 펼칠 때 쓰는 cachedVisibleSize(숨기기 직전 폭)를 저장한다.
+   */
+  saveSidebarState(): void {
+    const index = this.findSidebarIndex();
+    if (index < 0)
+      return;
+
+    const viewItem = this.splitView.viewItems[index];
+    const visible = viewItem.visible;
+    const size = visible ? viewItem.view.size : viewItem.cachedVisibleSize;
+
+    renderer.layoutState.sidebar_visible = visible;
+    if (size >= this.sidebarPart.minimumSize)
+      renderer.layoutState.sidebar_size = size;
+
+    (getService(storageServiceId) as StorageService).set('layoutState', JSON.stringify(renderer.layoutState));
   }
 
   /* setPartHidden(hidden: boolean, part: Parts): void {
@@ -313,6 +336,15 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
     this.activitybarPart.updateChecked(selected.id, true);
 
     this.sidebarPart.showPaneView(selected.title, selected.paneView);
+
+    // 지난번에 사이드바를 숨긴 채 종료했으면 숨긴 상태로 시작한다.
+    // 아이콘 클릭으로 숨긴 것과 같은 상태로 맞춰야 다음 클릭 때 기존 토글 로직으로 다시 열린다.
+    if (!renderer.layoutState.sidebar_visible) {
+      this.activitybarPart.hideActiveItem();
+      this.sidebarPart.hideActivePaneView();
+      this.setSidebarHidden(true);
+    }
+
     (getService(mainLayoutServiceId) as MainLayout).layout();
   }
 

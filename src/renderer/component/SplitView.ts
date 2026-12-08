@@ -80,7 +80,8 @@ export interface SplitViewItemView {
   set sashEnablement(b: boolean);
 
   layout(offset: number, size: number): void;
-  onDidChange(mappedEvent: MappedSashEvent): void;
+  /** sash로 크기가 바뀐 뒤 불린다. 드래그 끝이면 mappedEvent가 있고, 더블클릭 reset이면 없다. */
+  onDidChange(mappedEvent?: MappedSashEvent): void;
   snapped(visible: boolean): void;
 
   readonly preferredWidth?: number;
