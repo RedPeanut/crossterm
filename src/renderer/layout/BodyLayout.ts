@@ -244,7 +244,7 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
     const items = [
       {
         title: localize('bodyLayout.sessions', 'Manage Sessions'),
-        id: 'activitybar-item.session',
+        id: 'activitybar-item.sessions',
         paneView: new SessionsPaneView(),
         codicon: 'new-session', // 'bookmark',
         onClick: (e: any) => {
@@ -265,6 +265,9 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
           } else {
             this.activitybarPart.showActiveItem(items[0].id);
           }
+
+          // 마지막으로 선택한 아이템을 기억한다. 아래 setSidebarHidden()이 layoutState 전체를 저장한다.
+          renderer.layoutState.sidebar_active_id = items[0].id;
 
           // sidebar part
           const activePaneView = this.sidebarPart.activePaneView;
@@ -303,6 +306,9 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
             this.activitybarPart.showActiveItem(items[1].id);
           }
 
+          // 마지막으로 선택한 아이템을 기억한다. 아래 setSidebarHidden()이 layoutState 전체를 저장한다.
+          renderer.layoutState.sidebar_active_id = items[1].id;
+
           // sidebar part
           const activePaneView = this.sidebarPart.activePaneView;
           if (activePaneView instanceof SamplePaneView) {
@@ -320,8 +326,8 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
       },
     ];
 
-    const activeItemIndex = 0;
-    const selected = items[activeItemIndex];
+    // 저장된 값이 없거나(이전 버전에서 저장된 상태) 더 이상 없는 아이템이면 첫 번째 아이템을 연다.
+    const selected = items.find((item) => item.id === renderer.layoutState.sidebar_active_id) ?? items[0];
 
     const activitybarPartContainer = this.activitybarPart.container; // getContentArea();
 

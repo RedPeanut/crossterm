@@ -23,6 +23,7 @@ export function createDefaultLayoutState() {
   return {
     window_size: { width: 800, height: 600 },
 
+    sidebar_active_id: 'activitybar-item.sessions',
     sidebar_visible: true,
     sidebar_size: 240, // SIDEBAR_WIDTH
 
