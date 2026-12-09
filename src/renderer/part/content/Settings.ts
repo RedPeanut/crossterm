@@ -5,11 +5,12 @@ import { getPath } from '../../../common/base/objects';
 import { localize } from '../../../common/nls';
 import { configurationRegistry, ConfigurationNode, ConfigurationPropertySchema } from '../../../common/ConfigurationRegistry';
 import { ConfigurationService } from '../../../common/service/ConfigurationService';
-import { configurationServiceId, getService } from '../../Service';
+import { configurationServiceId, getService, storageServiceId } from '../../Service';
 import { SettingsItem } from '../../Types';
 import { Orientation, Sash } from '../../component/Sash';
 import { clamp } from '../../../common/util/numbers';
-
+import { StorageService } from '../../../common/service/StorageService';
+import { renderer } from '../..';
 
 type SettingValue = boolean | number | string;
 
@@ -97,10 +98,11 @@ export class Settings extends Disposable implements TabContent {
 
   /**
    * toc와 list 사이에 sash를 두어 toc 폭을 조절한다.
-   * 드래그로 폭을 바꾸고, 더블클릭하면 기본 폭으로 되돌린다.
+   * 드래그로 폭을 바꾸고, 더블클릭하면 기본 폭으로 되돌린다. 폭은 layoutState에 저장한다.
    */
   private createSash(body: HTMLElement, toc: HTMLElement): void {
-    let size = TOC_DEFAULT_SIZE;
+    // 이전 버전에서 저장된 layoutState에는 이 값이 없을 수 있다.
+    let size = renderer.layoutState.settings_toc_size ?? TOC_DEFAULT_SIZE;
     let startSize = size;
 
     const sash = this._register(new Sash(body, { getVerticalSashLeft: () => size }, { orientation: Orientation.VERTICAL }));
@@ -112,11 +114,17 @@ export class Settings extends Disposable implements TabContent {
     };
     // 드래그할 때만 최대값을 제한한다. 생성 시점에는 탭이 숨겨져 있어 body 폭이 0일 수 있다.
     const resize = (value: number) => applySize(clamp(value, TOC_MIN_SIZE, body.clientWidth - LIST_MIN_SIZE));
+    const save = () => {
+      renderer.layoutState.settings_toc_size = size;
+      (getService(storageServiceId) as StorageService).set('layoutState', JSON.stringify(renderer.layoutState));
+    };
 
     this._register(sash._onSashStart(() => startSize = size));
     this._register(sash._onSashChange(e => resize(startSize + e.currentX - e.startX)));
+    this._register(sash._onSashEnd(() => save()));
     this._register(sash._onSashReset(() => {
       resize(TOC_DEFAULT_SIZE);
+      save();
     }));
 
     applySize(size);

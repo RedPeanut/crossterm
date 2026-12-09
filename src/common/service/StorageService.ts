@@ -27,6 +27,8 @@ export function createDefaultLayoutState() {
     sidebar_visible: true,
     sidebar_size: 240, // SIDEBAR_WIDTH
 
+    settings_toc_size: 160, // 설정 탭 좌측 카테고리 목록 폭
+
     paneview: [
       { name: 'sessions', collapsed: [ false, false ], sizeType: [ 'fill_parent', null ], size: [ null, 200 ], preferredHeight: [ null, 200 ] },
       { name: 'sample', collapsed: [ false ], sizeType: [ 'fill_parent' ], size: [ null ] }
