@@ -930,6 +930,7 @@ body { height: 100%; }
 }
 
 .settings .body {
+  position: relative; /* toc 폭 조절 sash의 기준 */
   flex: 1;
   display: flex;
   min-height: 0;
@@ -938,6 +939,7 @@ body { height: 100%; }
 .settings .toc {
   width: 160px;
   flex-shrink: 0;
+  border-right: 1px solid var(--ct-border);
   padding: 8px 0;
   overflow-y: auto;
 }

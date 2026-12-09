@@ -7,8 +7,16 @@ import { configurationRegistry, ConfigurationNode, ConfigurationPropertySchema }
 import { ConfigurationService } from '../../../common/service/ConfigurationService';
 import { configurationServiceId, getService } from '../../Service';
 import { SettingsItem } from '../../Types';
+import { Orientation, Sash } from '../../component/Sash';
+import { clamp } from '../../../common/util/numbers';
+
 
 type SettingValue = boolean | number | string;
+
+/** 좌측 카테고리 목록(toc) 폭. 우측 항목 목록은 남은 폭을 채운다. */
+const TOC_DEFAULT_SIZE = 160;
+const TOC_MIN_SIZE = 100;
+const LIST_MIN_SIZE = 200;
 
 /** 설정 항목 한 줄 */
 interface SettingRow {
@@ -64,6 +72,7 @@ export class Settings extends Disposable implements TabContent {
     const body = append(el, $('.body'));
     const toc = append(body, $('.toc'));
     const list = append(body, $('.list'));
+    this.createSash(body, toc);
 
     for (const node of configurationRegistry.getConfigurationNodes()) {
       this.groups.push(this.renderGroup(node, toc, list));
@@ -85,6 +94,33 @@ export class Settings extends Disposable implements TabContent {
   }
 
   fit(): void {}
+
+  /**
+   * toc와 list 사이에 sash를 두어 toc 폭을 조절한다.
+   * 드래그로 폭을 바꾸고, 더블클릭하면 기본 폭으로 되돌린다.
+   */
+  private createSash(body: HTMLElement, toc: HTMLElement): void {
+    let size = TOC_DEFAULT_SIZE;
+    let startSize = size;
+
+    const sash = this._register(new Sash(body, { getVerticalSashLeft: () => size }, { orientation: Orientation.VERTICAL }));
+
+    const applySize = (value: number) => {
+      size = value;
+      toc.style.width = `${size}px`;
+      sash.layout();
+    };
+    // 드래그할 때만 최대값을 제한한다. 생성 시점에는 탭이 숨겨져 있어 body 폭이 0일 수 있다.
+    const resize = (value: number) => applySize(clamp(value, TOC_MIN_SIZE, body.clientWidth - LIST_MIN_SIZE));
+
+    this._register(sash._onSashStart(() => startSize = size));
+    this._register(sash._onSashChange(e => resize(startSize + e.currentX - e.startX)));
+    this._register(sash._onSashReset(() => {
+      resize(TOC_DEFAULT_SIZE);
+    }));
+
+    applySize(size);
+  }
 
   private renderGroup(node: ConfigurationNode, toc: HTMLElement, list: HTMLElement): SettingGroup {
     const tocItem = append(toc, $('.toc-item'));
