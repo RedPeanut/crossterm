@@ -218,6 +218,11 @@ export class Term extends Disposable implements TabContent {
     const printable: boolean = !e.domEvent.altKey && !e.domEvent.ctrlKey && !e.domEvent.metaKey;
   }
 
+  /** 키보드 입력이 바로 이 터미널로 가도록 포커스를 준다. */
+  focus(): void {
+    this.xterm?.focus();
+  }
+
   /**
    * 상태바의 크기/커서 위치 영역을 갱신한다.
    * 활성 터미널이 아니면 무시한다(상태바는 활성 터미널 하나만 표시).

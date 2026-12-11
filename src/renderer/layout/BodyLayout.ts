@@ -406,6 +406,8 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
     if (item.kind === 'terminal') {
       const sessionPartService: SessionPartService = getService(sessionPartServiceId);
       sessionPartService.createTerminal();
+      // 세션을 열면 바로 입력(로그인, 비밀번호 등)할 수 있도록 새 터미널로 포커스를 옮긴다.
+      item.view?.focus();
     }
   }
 }
