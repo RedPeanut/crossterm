@@ -101,25 +101,35 @@ export class Settings extends Disposable implements TabContent {
    * 드래그로 폭을 바꾸고, 더블클릭하면 기본 폭으로 되돌린다. 폭은 layoutState에 저장한다.
    */
   private createSash(body: HTMLElement, toc: HTMLElement): void {
-    // 이전 버전에서 저장된 layoutState에는 이 값이 없을 수 있다.
+    // 사용자가 정한 폭. 이전 버전에서 저장된 layoutState에는 이 값이 없을 수 있다.
     let size = renderer.layoutState.settings_toc_size ?? TOC_DEFAULT_SIZE;
+    // 실제로 그려진 폭. body가 좁으면 size보다 작아질 수 있다.
+    let shownSize = size;
     let startSize = size;
 
-    const sash = this._register(new Sash(body, { getVerticalSashLeft: () => size }, { orientation: Orientation.VERTICAL }));
+    const sash = this._register(new Sash(body, { getVerticalSashLeft: () => shownSize }, { orientation: Orientation.VERTICAL }));
 
-    const applySize = (value: number) => {
-      size = value;
-      toc.style.width = `${size}px`;
+    /** body 폭 기준으로 toc가 차지할 수 있는 최대 폭 */
+    const maxSize = () => Math.max(TOC_MIN_SIZE, body.clientWidth - LIST_MIN_SIZE);
+
+    const layoutToc = () => {
+      // DOM에 붙기 전이거나 숨겨진 탭은 body 폭이 0이므로 제한하지 않고 사용자가 정한 폭을 그대로 쓴다.
+      shownSize = body.clientWidth > 0 ? clamp(size, TOC_MIN_SIZE, maxSize()) : size;
+      toc.style.width = `${shownSize}px`;
       sash.layout();
     };
-    // 드래그할 때만 최대값을 제한한다. 생성 시점에는 탭이 숨겨져 있어 body 폭이 0일 수 있다.
-    const resize = (value: number) => applySize(clamp(value, TOC_MIN_SIZE, body.clientWidth - LIST_MIN_SIZE));
+    // body가 좁아서 줄어든 것은 화면에만 반영하고 size는 그대로 두어, 다시 넓어지면 원래 폭으로 돌아온다.
+    const resize = (value: number) => {
+      size = clamp(value, TOC_MIN_SIZE, maxSize());
+      layoutToc();
+    };
     const save = () => {
       renderer.layoutState.settings_toc_size = size;
       (getService(storageServiceId) as StorageService).set('layoutState', JSON.stringify(renderer.layoutState));
     };
 
-    this._register(sash._onSashStart(() => startSize = size));
+    // 줄어든 상태에서 드래그를 시작하면 화면에 보이는 폭에서 출발한다.
+    this._register(sash._onSashStart(() => startSize = shownSize));
     this._register(sash._onSashChange(e => resize(startSize + e.currentX - e.startX)));
     this._register(sash._onSashEnd(() => save()));
     this._register(sash._onSashReset(() => {
@@ -127,7 +137,12 @@ export class Settings extends Disposable implements TabContent {
       save();
     }));
 
-    applySize(size);
+    layoutToc();
+    // body 크기가 바뀔 때마다 toc 폭을 다시 맞춘다. 창 리사이즈뿐 아니라
+    // 생성 직후(아직 DOM에 붙기 전이라 폭 0)나 숨겨진 탭이 보이게 될 때도 여기서 처리된다.
+    const observer = new ResizeObserver(() => layoutToc());
+    observer.observe(body);
+    this._register({ dispose: () => observer.disconnect() });
   }
 
   private renderGroup(node: ConfigurationNode, toc: HTMLElement, list: HTMLElement): SettingGroup {
