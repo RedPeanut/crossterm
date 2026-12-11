@@ -954,6 +954,7 @@ body { height: 100%; }
 
 .settings .list {
   flex: 1;
+  min-width: 0;
   padding: 0 24px 24px 12px;
   overflow-y: auto;
 }
@@ -1000,7 +1001,8 @@ body { height: 100%; }
 
 .settings input.control[type="text"],
 .settings input.control[type="number"] { width: 100%; max-width: 320px; }
-.settings select.control { min-width: 200px; }
+/* select는 기본적으로 가장 긴 옵션 폭을 고집하므로, input처럼 목록 폭을 따라 줄어들게 한다. */
+.settings select.control { width: 100%; max-width: 320px; min-width: 0; }
 .settings input.control[type="checkbox"] { height: auto; }
 
 .settings .empty {
