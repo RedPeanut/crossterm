@@ -208,6 +208,12 @@ export class TerminalSsh extends TerminalBase {
       return;
     }
 
+    /* // 서버는 계정이 없는지 비밀번호가 틀렸는지 알려주지 않으므로(사용자 열거 방지),
+    // OpenSSH처럼 서버가 허용하는 인증 방식만 보여준다.
+    this.writeLocal(`Permission denied (${authsLeft.join(',')}).\r\n`);
+    if (this.passwordPrompts > 0 || this.storedPasswordUsed) {
+      this.writeLocal('Check the username and password.\r\n');
+    } */
     next(false);
   }
 
