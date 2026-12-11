@@ -1228,6 +1228,47 @@ body { height: 100%; }
   font-size: 11px;
 }
 
+/* Terminal Scrollbar (TermScrollbar.ts)
+ * 네이티브 스크롤바는 폭(거터)만 남기고 투명하게 만든다. xterm이 이 폭을 재서 열 수를 계산하므로
+ * display: none 등으로 폭을 없애면 안 된다. 커스텀 스크롤바는 이 거터 위에 겹쳐진다.
+ */
+.contents .term .xterm .xterm-viewport::-webkit-scrollbar {
+  width: 10px;
+  background: transparent;
+}
+.contents .term .xterm .xterm-viewport::-webkit-scrollbar-thumb,
+.contents .term .xterm .xterm-viewport::-webkit-scrollbar-track,
+.contents .term .xterm .xterm-viewport::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.contents .term .scrollbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: 30; /* xterm 레이어 위, resize-overlay(35) 아래 */
+}
+
+.contents .term .scrollbar.disabled { display: none; }
+.contents .term .scrollbar.invisible { opacity: 0; }
+.contents .term .scrollbar.invisible.fade { transition: opacity 800ms linear; }
+
+.contents .term .scrollbar .slider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  background-color: var(--ct-scrollbarSlider-background);
+}
+.contents .term .scrollbar .slider:hover {
+  background-color: var(--ct-scrollbarSlider-hoverBackground);
+}
+.contents .term .scrollbar.active .slider {
+  background-color: var(--ct-scrollbarSlider-activeBackground);
+}
+
 /* Broadcast Input */
 .contents .term .broadcast-toggle {
   position: absolute;

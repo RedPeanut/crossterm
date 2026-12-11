@@ -18,6 +18,8 @@
   --ct-icon-background: black;
   --ct-toolbar-hoverBackground: rgb(90 93 94 / 31%);
   --ct-scrollbarSlider-background: rgb(121 121 121 / 40%);
+  --ct-scrollbarSlider-hoverBackground: rgb(100 100 100 / 70%);
+  --ct-scrollbarSlider-activeBackground: rgb(191 191 191 / 40%);
   --ct-overlay-background: rgba(0, 0, 0, 0.16);
 
   /* Widget (menu box, popup, resize overlay) */
@@ -173,6 +175,8 @@
   --ct-icon-background: white;
   --ct-toolbar-hoverBackground: rgb(184 184 184 / 31%);
   --ct-scrollbarSlider-background: rgb(100 100 100 / 40%);
+  --ct-scrollbarSlider-hoverBackground: rgb(100 100 100 / 70%);
+  --ct-scrollbarSlider-activeBackground: rgb(0 0 0 / 60%);
 
   /* Widget */
   --ct-widget-background: white;

@@ -17,6 +17,7 @@ import { SessionPartService } from '../SessionPart';
 import { ContextKey } from '../../key/ContextKey';
 import { terminalFocusedContextKeyName, terminalHasSelectionContextKeyName } from '../../key/contextKeys';
 import { TermResizeOverlay } from '../term/TermResizeOverlay';
+import { TermScrollbar } from '../term/TermScrollbar';
 // import { terminalFocusedContextKeyName, terminalHasSelectionContextKeyName } from './TerminalContextKeys';
 import { Disposable } from '../../../common/base/lifecycle';
 import { BroadcastInputService } from '../../service/BroadcastInputService';
@@ -47,6 +48,7 @@ export class Term extends Disposable implements TabContent {
   offClosed: any = null;
 
   resizeOverlay: TermResizeOverlay | null = null;
+  scrollbar: TermScrollbar | null = null;
   broadcastInputIcon: HTMLElement;
 
   /** 비동기 작업(설정 읽기)이 끝났을 때 이미 닫힌 터미널인지 확인하는 용도 */
@@ -162,6 +164,7 @@ export class Term extends Disposable implements TabContent {
     requestAnimationFrame(() => requestAnimationFrame(() => this.fitAddon.fit()));
 
     this.xterm = this._register(_xterm);
+    this.scrollbar = this._register(new TermScrollbar(this.element, _xterm));
     this._register(onDidChangeTheme(() => { _xterm.options.theme = getTerminalTheme(); }));
     // 글꼴 설정은 비동기로 읽으므로 생성 직후 한 번 적용하고, 설정이 바뀌면 다시 적용한다.
     const configurationService: ConfigurationService = getService(configurationServiceId);
@@ -288,6 +291,8 @@ export class Term extends Disposable implements TabContent {
       return;
 
     this.fitAddon.fit();
+    // 크기가 같으면 onResize가 오지 않으므로(탭 전환 등) 스크롤바는 직접 다시 계산한다.
+    this.scrollbar?.layout();
   }
 
   setConnStatus(status: ConnStatus): void {
