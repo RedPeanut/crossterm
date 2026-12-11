@@ -194,7 +194,8 @@ export class Term extends Disposable implements TabContent {
         if (uid !== this.uid) return;
         this.setConnStatus('error');
         // toast.show(`SSH 연결 오류: ${message}`, 'error', 5000);
-        this.xterm.write('Connection failed.\r\n');
+        const reason = message instanceof Error ? message.message : message ? String(message) : '';
+        this.xterm.write(reason ? `Connection failed: ${reason}\r\n` : 'Connection failed.\r\n');
       };
 
       this.onClosed = (...args: unknown[]) => {

@@ -1,4 +1,4 @@
-import { Client, ClientChannel, ClientErrorExtensions, NegotiatedAlgorithms } from 'ssh2';
+import { AuthenticationType, Client, ClientChannel, ClientErrorExtensions, AnyAuthMethod, KeyboardInteractiveCallback, NegotiatedAlgorithms, Prompt } from 'ssh2';
 import { EventEmitter } from 'events';
 import DataBatcher from './DataBatcher';
 import { TerminalBase, TerminalBaseOptions } from './TerminalBase';
@@ -6,12 +6,63 @@ import { TerminalBase, TerminalBaseOptions } from './TerminalBase';
 
 interface TerminalSshOptions extends TerminalBaseOptions {}
 
+/** 비밀번호 입력 시 글자 대신 보여줄 문자. */
+const PASSWORD_MASK = '●';
+
+/** 비밀번호를 다시 물어볼 최대 횟수(OpenSSH 기본값과 같다). */
+const MAX_PASSWORD_PROMPTS = 3;
+
+/**
+ * authHandler의 next. ssh2는 false를 받으면 인증을 포기하지만(lib/client.js),
+ * @types/ssh2의 NextAuthHandler에는 false가 빠져 있어 따로 정의한다.
+ */
+type AuthNext = (auth: AnyAuthMethod | false) => void;
+
+/**
+ * 터미널에서 두 칸을 차지하는 문자인지 판단한다(한글, 한자, 전각 문자 등).
+ * 렌더러의 xterm은 unicode11 애드온 없이 기본(Unicode 6) 폭 규칙을 쓰므로,
+ * 같은 기준인 Markus Kuhn의 wcwidth 표를 따른다.
+ */
+function isWideChar(ch: string): boolean {
+  const cp = ch.codePointAt(0) ?? 0;
+  return cp >= 0x1100 && (
+    cp <= 0x115f ||                                   // 한글 자모(초성)
+    cp === 0x2329 || cp === 0x232a ||
+    (cp >= 0x2e80 && cp <= 0xa4cf && cp !== 0x303f) || // CJK, 호환 자모 ~ 이(Yi)
+    (cp >= 0xac00 && cp <= 0xd7a3) ||                 // 한글 음절
+    (cp >= 0xf900 && cp <= 0xfaff) ||                 // CJK 호환 한자
+    (cp >= 0xfe10 && cp <= 0xfe19) ||
+    (cp >= 0xfe30 && cp <= 0xfe6f) ||
+    (cp >= 0xff00 && cp <= 0xff60) ||                 // 전각 문자
+    (cp >= 0xffe0 && cp <= 0xffe6) ||
+    (cp >= 0x20000 && cp <= 0x2fffd) ||
+    (cp >= 0x30000 && cp <= 0x3fffd)
+  );
+}
+
+/** 입력한 글자를 화면에서 지우는 시퀀스. 두 칸짜리 문자면 두 칸을 지운다. */
+function eraseSequence(shown: string): string {
+  return isWideChar(shown) ? '\b\b  \b\b' : '\b \b';
+}
+
+/** 연결 전 터미널에서 한 줄을 입력받는 중인 상태. */
+interface LinePrompt {
+  echo: boolean;
+  buffer: string;
+  resolve: (line: string | undefined) => void;
+}
+
 export class TerminalSsh extends TerminalBase {
 
   // options: TerminalSshOptions;
   batcher: DataBatcher | null = null;
   conn?: Client;
   stream?: ClientChannel;
+  /** 사용자 이름/비밀번호를 입력받는 중이면 설정된다. 이때 입력은 SSH가 아니라 여기로 간다. */
+  linePrompt?: LinePrompt;
+  username = '';
+  storedPasswordUsed = false;
+  passwordPrompts = 0;
 
   constructor(options: TerminalSshOptions) {
     super(options);
@@ -30,7 +81,7 @@ export class TerminalSsh extends TerminalBase {
 
     const conn = this.conn = new Client();
     let connected = false;
-    conn.on('keyboard-interactive',
+    /* conn.on('keyboard-interactive',
       (
         name,
         instructions,
@@ -40,7 +91,7 @@ export class TerminalSsh extends TerminalBase {
       ) => {
 
       }
-    );
+    ); */
     conn.on('handshake', async (data: NegotiatedAlgorithms) => {
       console.log('data =', data);
     });
@@ -71,7 +122,7 @@ export class TerminalSsh extends TerminalBase {
      this.emit('error', error);
     });
 
-    // console.log('this.options =', this.options);
+    /* // console.log('this.options =', this.options);
     if (this.options.url) {
       conn.connect({
         host: this.options.url.host,
@@ -82,10 +133,158 @@ export class TerminalSsh extends TerminalBase {
         // hostVerifier: (key: any) => { return true; },
         // authHandler: (methodsLeft, partialSuccess, callback) => {}
       });
-    };
+    }; */
+    void this.connect(conn);
+  }
+
+  /**
+   * 사용자 이름이 비어 있으면 터미널에서 먼저 묻고 접속한다.
+   * 비밀번호는 authHandler에서 서버가 요구할 때 묻는다.
+   */
+  async connect(conn: Client): Promise<void> {
+    const url = this.options.url;
+    if (!url) {
+      return;
+    }
+
+    let username = url.username?.trim() ?? '';
+    if (!username) {
+      const line = await this.readLine('login as: ', true);
+      if (this.conn !== conn) {
+        return; // 입력받는 사이 탭이 닫혔다.
+      }
+      if (line === undefined || !line.trim()) {
+        this.emit('error', new Error('Login cancelled'));
+        return;
+      }
+      username = line.trim();
+    }
+    this.username = username;
+
+    conn.connect({
+      host: url.host,
+      port: url.port,
+      username,
+      tryKeyboard: true,
+      authHandler: (authsLeft, partialSuccess, next) => void this.nextAuth(authsLeft, next as AuthNext),
+    });
+  }
+
+  /**
+   * 다음 인증 방법을 고른다. 저장된 비밀번호가 있으면 먼저 쓰고,
+   * 없거나 거부되면 터미널에서 비밀번호를 묻는다.
+   */
+  async nextAuth(authsLeft: AuthenticationType[] | null, next: AuthNext): Promise<void> {
+    const username = this.username;
+    if (!authsLeft) {
+      // 첫 시도: 서버가 허용하는 인증 방법 목록을 받기 위해 'none'으로 시작한다.
+      next({ type: 'none', username });
+      return;
+    }
+
+    if (authsLeft.includes('password')) {
+      const stored = this.options.url?.password;
+      if (stored && !this.storedPasswordUsed) {
+        this.storedPasswordUsed = true;
+        next({ type: 'password', username, password: stored });
+        return;
+      }
+      if (this.passwordPrompts < MAX_PASSWORD_PROMPTS) {
+        if (this.passwordPrompts > 0 || this.storedPasswordUsed) {
+          this.writeLocal('Permission denied, please try again.\r\n');
+        }
+        this.passwordPrompts++;
+        const password = await this.readLine(`${username}@${this.options.url?.host}'s password: `, false);
+        next(password === undefined ? false : { type: 'password', username, password });
+        return;
+      }
+    } else if (authsLeft.includes('keyboard-interactive') && this.passwordPrompts < MAX_PASSWORD_PROMPTS) {
+      this.passwordPrompts++;
+      next({
+        type: 'keyboard-interactive',
+        username,
+        prompt: (name, instructions, lang, prompts, finish) => void this.answerPrompts(name, instructions, prompts, finish),
+      });
+      return;
+    }
+
+    next(false);
+  }
+
+  /** keyboard-interactive 인증에서 서버가 보낸 질문들을 차례로 묻는다. */
+  async answerPrompts(name: string, instructions: string, prompts: Prompt[], finish: KeyboardInteractiveCallback): Promise<void> {
+    for (const text of [name, instructions]) {
+      if (text) {
+        this.writeLocal(`${text}\r\n`);
+      }
+    }
+    const answers: string[] = [];
+    for (const prompt of prompts) {
+      const answer = await this.readLine(prompt.prompt, prompt.echo ?? false);
+      if (answer === undefined) {
+        this.conn?.end();
+        return;
+      }
+      answers.push(answer);
+    }
+    finish(answers);
+  }
+
+  /** 연결 전 안내 문구를 터미널에 출력한다. */
+  writeLocal(text: string): void {
+    this.batcher?.write(text);
+  }
+
+  /**
+   * 터미널에서 한 줄을 입력받는다. Enter로 끝나고, Ctrl+C면 undefined를 돌려준다.
+   * echo가 false면 입력한 글자 대신 ●를 보여준다(비밀번호).
+   */
+  readLine(prompt: string, echo: boolean): Promise<string | undefined> {
+    this.linePrompt?.resolve(undefined);
+    this.writeLocal(prompt);
+    return new Promise(resolve => {
+      this.linePrompt = { echo, buffer: '', resolve };
+    });
+  }
+
+  /** readLine 중에 들어온 키 입력을 처리한다. */
+  handlePromptInput(prompt: LinePrompt, data: string): void {
+    // 화살표 등 이스케이프 시퀀스는 무시한다.
+    const text = data.replace(/\x1b\[[0-9;?]*[A-Za-z~]|\x1bO[A-Za-z]/g, '');
+    for (const ch of text) {
+      if (ch === '\r' || ch === '\n') {
+        this.writeLocal('\r\n');
+        this.finishPrompt(prompt.buffer);
+        return;
+      } else if (ch === '\x03') { // Ctrl+C
+        this.writeLocal('^C\r\n');
+        this.finishPrompt(undefined);
+        return;
+      } else if (ch === '\x7f' || ch === '\b') {
+        const chars = [...prompt.buffer];
+        const last = chars.pop();
+        if (last !== undefined) {
+          prompt.buffer = chars.join('');
+          this.writeLocal(eraseSequence(prompt.echo ? last : PASSWORD_MASK));
+        }
+      } else if (ch === '\x15') { // Ctrl+U: 줄 지우기
+        this.writeLocal([...prompt.buffer].map(c => eraseSequence(prompt.echo ? c : PASSWORD_MASK)).join(''));
+        prompt.buffer = '';
+      } else if (ch >= ' ') {
+        prompt.buffer += ch;
+        this.writeLocal(prompt.echo ? ch : PASSWORD_MASK);
+      }
+    }
+  }
+
+  finishPrompt(line: string | undefined): void {
+    const prompt = this.linePrompt;
+    this.linePrompt = undefined;
+    prompt?.resolve(line);
   }
 
   async destroy(): Promise<void> {
+    this.finishPrompt(undefined);
     this.stream?.end();
     delete this.stream;
     this.conn?.end();
@@ -98,6 +297,10 @@ export class TerminalSsh extends TerminalBase {
   } */
 
   write(data: string) {
+    if (this.linePrompt) {
+      this.handlePromptInput(this.linePrompt, data);
+      return;
+    }
     try {
       this.stream?.write(data);
       // this.writeLog(data);
