@@ -31,11 +31,8 @@ export class SessionPart extends Part implements SessionPartService {
     // console.log('[SessionPart] layout() is called ..');
     // console.log({ offset, size });
 
-    if (this.resultView) {
-      if (this.resultView instanceof OrientationView) {
-        this.resultView.layout(offset, size);
-      }
-    }
+    // 그룹이 하나뿐이면 resultView가 GroupView라 SplitView를 거치지 않으므로 직접 넘겨야 터미널이 fit된다.
+    this.resultView?.layout(offset, size);
   }
 
   /** 사이드바와 세션 사이 sash는 SessionPart에 붙어 있다. 드래그가 끝나거나(snap 포함) 더블클릭 reset 시 사이드바 상태를 저장한다. */
