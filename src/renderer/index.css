@@ -936,6 +936,10 @@ body { height: 100%; }
   min-height: 0;
 }
 
+/* 폭이 좁으면 toc와 sash를 숨기고 항목 목록에 전체 폭을 준다. narrow 클래스는 Settings.ts에서 토글한다. */
+.settings .body.narrow .toc,
+.settings .body.narrow .sash { display: none; }
+
 .settings .toc {
   width: 160px;
   flex-shrink: 0;

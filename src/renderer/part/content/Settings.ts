@@ -18,6 +18,8 @@ type SettingValue = boolean | number | string;
 const TOC_DEFAULT_SIZE = 160;
 const TOC_MIN_SIZE = 100;
 const LIST_MIN_SIZE = 200;
+/** body 폭이 이보다 좁으면 toc를 숨기고 항목 목록만 보여준다. */
+const NARROW_SIZE = 600;
 
 /** 설정 항목 한 줄 */
 interface SettingRow {
@@ -113,8 +115,14 @@ export class Settings extends Disposable implements TabContent {
     const maxSize = () => Math.max(TOC_MIN_SIZE, body.clientWidth - LIST_MIN_SIZE);
 
     const layoutToc = () => {
+      const width = body.clientWidth;
       // DOM에 붙기 전이거나 숨겨진 탭은 body 폭이 0이므로 제한하지 않고 사용자가 정한 폭을 그대로 쓴다.
-      shownSize = body.clientWidth > 0 ? clamp(size, TOC_MIN_SIZE, maxSize()) : size;
+      if (width === 0) {
+        shownSize = size;
+      } else {
+        shownSize = clamp(size, TOC_MIN_SIZE, maxSize());
+        body.classList.toggle('narrow', width < NARROW_SIZE);
+      }
       toc.style.width = `${shownSize}px`;
       sash.layout();
     };
