@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   Menu,
   MenuItemConstructorOptions,
+  WebContents,
 } from 'electron';
 // import { isMacintosh, isWindows } from './util/platform';
 // import { mainWindow } from './main';
@@ -17,6 +18,7 @@ import {
   tabToggleBroadcastInputMenuId,*/
   // command id
   appSettingsCmdId, appShortcutsCmdId,
+  editCopyCmdId, editPasteCmdId,
   /*editCopyCmdId, editPasteCmdId,
   tabAlignVerticalCmdId, tabAlignHorizontalCmdId, tabAlignTilesCmdId,
   tabToggleBroadcastInputCmdId*/
@@ -106,9 +108,32 @@ export class Menubar {
       enabled: item.enabled,
       accelerator: item.accelerator,
       click: commandId
-        ? (menuItem, focusedWindow) => (focusedWindow ?? this.mainWindow).webContents.send('execute command', commandId)
+        ? (menuItem, focusedWindow) => {
+          const webContents = (focusedWindow ?? this.mainWindow).webContents;
+          // DevTools에 포커스가 있으면 메뉴 accelerator(Cmd+C/V)가 DevTools 대신 renderer로 가지 않도록 네이티브 동작으로 처리한다.
+          if (webContents.isDevToolsFocused() && webContents.devToolsWebContents && this.runNativeEditCommand(webContents.devToolsWebContents, commandId)) {
+            return;
+          }
+          webContents.send('execute command', commandId);
+        }
         : undefined,
     };
+  }
+
+  /**
+   * 편집 커맨드를 대상 webContents의 네이티브 편집 동작으로 실행한다.
+   * @returns 처리했으면 true, 편집 커맨드가 아니면 false
+   */
+  private runNativeEditCommand(target: WebContents, commandId: string): boolean {
+    switch (commandId) {
+      case editCopyCmdId:
+        target.copy();
+        return true;
+      case editPasteCmdId:
+        target.paste();
+        return true;
+    }
+    return false;
   }
 
   createApplicationMenu(): MenuItemConstructorOptions {
