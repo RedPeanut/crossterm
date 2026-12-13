@@ -3,7 +3,6 @@ import { ListItemElem } from '../../common/Types';
 import { Disposable } from '../../common/base/lifecycle';
 import { Popup, PopupOptions } from '../Popup';
 import { $, append, _addEventListener } from '../util/dom';
-import * as dom from '../util/dom';
 
 interface Node {
   label: string;
@@ -260,10 +259,29 @@ export class PropertiesPopup extends Popup {
           this._register(_addEventListener(protocolSelect, 'change', updateRemoteFields));
           updateRemoteFields();
         }
-      }
+      },
+      /* {
+        label: '테스트1',
+        children: [
+          {
+            label: '하위1',
+            children: [
+              { label: '하위하위1' },
+              { label: '하위하위2' },
+            ]
+          },
+          { label: '하위2' }
+        ],
+      },
+      {
+        label: '테스트2',
+        children: [
+          { label: '하위1' },
+        ],
+      } */
     ];
 
-    this.addNodes(this.tree, tree, 0, '');
+    this.addNodes(this.tree, tree, 0, '', []);
     this.callRenders(tree, 0, '', null);
     (this.tree.getElementsByClassName('content')[0] as HTMLElement).click();
   }
@@ -303,13 +321,54 @@ export class PropertiesPopup extends Popup {
     }
   }
 
-  addNode(container: HTMLElement, data: Node, level: number, id: string): HTMLElement {
-    const hasChildren = data.children && data.children.length > 0, isCollapsed = false;
-    const node = $(".node");
+  /**
+   * 트리 한 줄 = [셀 0] … [셀 level-1] [셀 level] 라벨
+   *  - 셀 0..level-1 : 조상 열. guides[i] 가 true(그 깊이 조상에 다음 형제가 있음)면 pipe(│), 아니면 blank
+   *  - 셀 level      : 자기 열. 다음 형제가 있으면 tee(├), 마지막이면 elbow(└)
+   *                    자식이 있으면 셀 가운데에 박스(⊟/⊞)를 덮어 그림
+   * 모든 셀이 같은 크기라서 x 좌표는 "열 번호 × 셀 폭" 으로만 결정된다.
+   */
+  addNode(container: HTMLElement, data: Node, id: string, guides: boolean[], isLast: boolean, isFirst: boolean): HTMLElement {
+    const hasChildren = data.children && data.children.length > 0;
 
-    node.style.marginLeft = `${level*10}px`;
-    const content = $(".content");
-    const body = $(".ln-body");
+    /*
+    - wrapper 의 존재이유: 나 자신과 자식의 구분
+    나 자신은 보이고 자식은 감추려면 감싸는 부모가 있는게 훨씬 편함
+    줄과 그룹의 역할 분리?
+
+    .wrapper            ← 서브트리
+      .node > .content  ← 자기 줄 (셀들 + 라벨)
+      .wrapper          ← 자식 1의 서브트리
+        .node > .content
+        .wrapper ...
+      .wrapper          ← 자식 2의 서브트리
+
+    popup.css:171 .wrapper.collapsed > .wrapper { display: none }
+    */
+    const wrapper = $('.wrapper');
+    const node = $('.node');
+    const content = $('.content');
+
+    // 조상 열
+    for (const hasNext of guides) {
+      content.appendChild($(hasNext ? '.cell.pipe' : '.cell.blank'));
+    }
+
+    // 자기 열
+    const self = $(isLast ? '.cell.elbow' : '.cell.tee');
+    if (isFirst) self.classList.add('first');
+
+    if (hasChildren) {
+      const box = $('.box');
+      this._register(_addEventListener(box, 'click', (e: MouseEvent) => {
+        wrapper.classList.toggle('collapsed');
+        e.stopPropagation();
+      }));
+      self.appendChild(box);
+    }
+    content.appendChild(self);
+
+    const body = $('.ln-body');
     body.innerHTML = data.label;
 
     const onClick = (e: MouseEvent) => {
@@ -332,37 +391,25 @@ export class PropertiesPopup extends Popup {
 
     this._register(_addEventListener(content, 'click', onClick));
 
-    if (level != 0) {
-      const up = $(".up");
-      const down = $(".down");
-      const header = $(".ln-header");
-      header.appendChild(up);
-      header.appendChild(down);
-      content.appendChild(header);
-    }
-
     content.appendChild(body);
     node.appendChild(content);
-    container.appendChild(node);
-    return node;
+    wrapper.appendChild(node);
+    container.appendChild(wrapper);
+    return wrapper;
   }
 
-  addNodes(container: HTMLElement, list: Node[], level: number, id: string): void {
+  addNodes(container: HTMLElement, list: Node[], level: number, id: string, guides: boolean[]): void {
     for (let i = 0; i < list.length; i++) {
       let _id = id + '-' + list[i].label.replace(/ /g, '_');
       if (_id.startsWith('-')) _id = _id.substring(1);
 
-      const node = this.addNode(container, list[i], level, _id);
-      if (list[i].children) {
-        this.addNodes(node, list[i].children, level+1, _id);
-      }
+      const isLast = i == list.length - 1;
+      const isFirst = level == 0 && i == 0;
 
-      if (i == list.length-1 && level != 0) {
-        const header_down = node.getElementsByClassName('down')[0] as HTMLElement;
-        if (header_down) {
-          // console.log('header_down =', header_down);
-          header_down.style.display = 'none';
-        }
+      const node = this.addNode(container, list[i], _id, guides, isLast, isFirst);
+      if (list[i].children) {
+        // 자식들의 조상 열에 "내게 다음 형제가 있는가" 를 하나 추가
+        this.addNodes(node, list[i].children, level+1, _id, [...guides, !isLast]);
       }
     }
   }

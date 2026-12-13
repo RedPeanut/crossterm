@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>test popup indent draw</title>
+<!-- <script src="http://code.jquery.com/jquery-1.7.2.min.js"></script> -->
+<style>
+* {
+  margin: 0; padding: 0;
+  /* border: 1px solid black; */
+}
+*, *:before, *:after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+body { display: flex;
+  /* background-color: rgb(24, 24, 24); */
+}
+.left.categories {
+  width: 20%;
+  height: 100%;
+  border: 1px solid black;
+}
+.right.content {
+  width: 80%;
+  height: 100%;
+  border: 1px solid black;
+}
+
+.popup .tree {
+  --tree-indent: 16px;
+  --tree-row: 22px;
+}
+
+.popup .tree.debug .cell {
+  outline: 1px solid rgba(255, 0, 0, .6);
+  outline-offset: -1px;
+}
+
+.popup .tree .node .content {
+  display: flex;
+  align-items: center;
+  height: var(--tree-row);
+}
+
+.popup .tree .cell {
+  position: relative;
+  flex: none;
+  width: var(--tree-indent);
+  height: 100%;
+  color: rgb(97, 97, 97);
+}
+
+.popup .tree .cell.pipe::before,
+.popup .tree .cell.elbow::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--tree-indent) / 2);
+  top: 0;
+  bottom: 0;
+  border-left: 1px dotted;
+}
+
+.popup .tree .cell.elbow::before {
+  bottom: auto;
+  height: calc(var(--tree-row) / 2 + 1px);
+}
+
+.popup .tree .cell.elbow::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tree-indent) / 2);
+  right: 0;
+  top: calc(var(--tree-row) / 2);
+  border-top: 1px dotted;
+}
+
+</style>
+</head>
+
+<body class="popup">
+<div class="left categories">
+  <div class="tree debug"></div>
+</div>
+<div class="right content">
+</div>
+
+<script type="text/javascript">
+document.addEventListener('DOMContentLoaded', () => {
+
+  /* interface Node {
+    label: string;
+    children?: Node[];
+    render?: (container: HTMLElement, data: Node) => void;
+  } */
+
+  class Popup {
+    renderTree() {
+      const tree = [
+        {
+          label: '테스트1',
+          children: [
+            {
+              label: '하위1',
+              children: [
+                { label: '하위하위1' },
+                { label: '하위하위2' },
+              ]
+            },
+            { label: '하위2' }
+          ],
+        },
+        {
+          label: '테스트2',
+          children: [
+            { label: '하위1' },
+          ],
+        }
+      ];
+
+      const treeEl = document.querySelector('.tree');
+      this.addNodes(treeEl, tree, 0, []);
+    }
+
+    /**
+     *
+     */
+    addNode(container, data, guides, isLast, isFirst) {
+      const wrapper = document.createElement('div'); wrapper.classList = 'wrapper';
+      const node = document.createElement('div'); node.classList = 'node';
+      const content = document.createElement('div'); content.classList = 'content';
+
+      // 조상열
+      for (const hasNext of guides) {
+        // content.appendChild($(hasNext ? '.cell.pipe' : '.cell.blank'));
+        const cell = document.createElement('div');
+        cell.classList.add('cell');
+        if (hasNext) cell.classList.add('pipe');
+        else cell.classList.add('blank');
+        content.appendChild(cell);
+      }
+
+      // 자기열
+      const self = document.createElement('div');
+      self.classList.add('cell');
+
+      if (isLast) self.classList.add('elbow');
+      else self.classList.add('tee');
+
+      if (isFirst) self.classList.add('first');
+
+      content.appendChild(self);
+
+      const body = document.createElement('div'); body.classList = 'ln-body';
+      body.innerHTML = data.label;
+
+      content.appendChild(body);
+      node.appendChild(content);
+      wrapper.appendChild(node);
+      container.appendChild(wrapper);
+      return wrapper;
+    }
+
+    addNodes(container, list, level, guides) {
+      for (let i = 0; i < list.length; i++) {
+        // let _id = id + '-' + list[i].label.replace(/ /g, '_');
+        // if (_id.startsWith('-')) _id = _id.substring(1);
+
+        const isLast = i == list.length - 1;
+        const isFirst = level == 0 && i == 0;
+
+        const node = this.addNode(container, list[i], guides, isLast, isFirst);
+        if (list[i].children) {
+          this.addNodes(node, list[i].children, level+1, [...guides, !isLast]);
+        }
+      }
+    }
+  }
+
+  const popup = new Popup();
+  popup.renderTree();
+
+});
+</script>
+
+</body>
+</html>
