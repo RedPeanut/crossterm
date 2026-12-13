@@ -158,6 +158,8 @@ export class Term extends Disposable implements TabContent {
       window.ipc.send('terminal resize', { uid: this.uid, cols, rows });
       this.resizeOverlay?.show(cols, rows);
       this.updateStatusbar();
+      // 렌더러가 새 크기를 반영한 뒤에 셀 크기를 읽어야 하므로 다음 프레임에 맞춘다.
+      requestAnimationFrame(() => this.syncTextAreaToCursor());
     });
     _xterm.onCursorMove(() => this.updateStatusbar());
     // this.fitAddon.fit();
@@ -299,6 +301,26 @@ export class Term extends Disposable implements TabContent {
     this.fitAddon.fit();
     // 크기가 같으면 onResize가 오지 않으므로(탭 전환 등) 스크롤바는 직접 다시 계산한다.
     this.scrollbar?.layout();
+  }
+
+  /**
+   * xterm 의 입력용 textarea 를 현재 커서 위치로 옮긴다.
+   *
+   * xterm 은 커서가 움직일 때만 textarea 위치를 맞추고 resize 때는 맞추지 않는다.
+   * 행 수가 줄면(분할 등) textarea 가 예전 커서 위치, 즉 터미널 영역 밖에 남는다.
+   * 그 상태에서 IME 조합이 시작되면 Chromium 이 textarea 를 보이게 하려고 문서 전체(html)를 스크롤한다.
+   */
+  syncTextAreaToCursor(): void {
+    const textarea = this.xterm?.textarea;
+    const screen = this.xterm?.element?.querySelector<HTMLElement>('.xterm-screen');
+    if (!this.xterm || !textarea || !screen || this.xterm.rows === 0 || this.xterm.cols === 0)
+      return;
+
+    const buffer = this.xterm.buffer.active;
+    const cellHeight = screen.clientHeight / this.xterm.rows;
+    const cellWidth = screen.clientWidth / this.xterm.cols;
+    textarea.style.top = `${buffer.cursorY * cellHeight}px`;
+    textarea.style.left = `${Math.min(buffer.cursorX, this.xterm.cols - 1) * cellWidth}px`;
   }
 
   setConnStatus(status: ConnStatus): void {
