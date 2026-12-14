@@ -5,7 +5,9 @@ import { SplitView, SplitViewItem, SplitViewItemView, MappedSashEvent } from '..
 import { Part, PartOptions } from '../Part';
 import { GroupView } from './view/GroupView';
 import { OrientationView } from './view/OrientationView';
-import { bodyLayoutServiceId, getService, Service, sessionPartServiceId, setService } from '../Service';
+import { bodyLayoutServiceId, contextKeyServiceId, getService, Service, sessionPartServiceId, setService } from '../Service';
+import type { ContextKeyService } from '../service/ContextKeyService';
+import { activeGroupHasMultipleTabsContextKeyName } from '../key/contextKeys';
 import type { BodyLayoutService } from '../layout/BodyLayout';
 // import { RenderTerminalItem } from '../../common/Types';
 import { RenderTerminalItem } from '../Types';
@@ -105,7 +107,17 @@ export class SessionPart extends Part implements SessionPartService {
     this.resultView = resultView;
     resultView && container.appendChild(resultView.element);
 
+    // 트리가 바뀌면(탭 닫기, 드롭, 정렬, 새 탭 등) 모두 recreate를 거치므로 여기서 갱신한다.
+    this.updateTabContextKeys();
+
     // return container; // super.createContentArea();
+  }
+
+  /** 메뉴바 활성화 조건(precondition)에 쓰는 탭 관련 context key를 현재 트리 기준으로 갱신한다. */
+  updateTabContextKeys(): void {
+    const contextKeyService: ContextKeyService = getService(contextKeyServiceId);
+    const find_active = findActiveItem(wrapper.tree, 0, []);
+    contextKeyService.setContext(activeGroupHasMultipleTabsContextKeyName, (find_active?.group.length ?? 0) > 1);
   }
 
   createTerminal_r(v: OrientationView): void {
@@ -349,6 +361,9 @@ export class SessionPart extends Part implements SessionPartService {
       if (item.kind === 'terminal' && item.view)
         item.view.updateStatusbar();
     }
+
+    // 다른 그룹의 탭으로 active가 옮겨 가면 그룹의 탭 개수도 달라진다.
+    this.updateTabContextKeys();
 
     requestAnimationFrame(() => requestAnimationFrame(() => this.fit()));
   }

@@ -4,6 +4,7 @@ import {
   editCopyCmdId, editPasteCmdId,
   listCutCmdId, listCopyCmdId, listPasteCmdId, listDeleteCmdId,
   tabAlignVerticalCmdId, tabAlignHorizontalCmdId, tabAlignTilesCmdId,
+  tabCloseOthersCmdId, tabCloseAllCmdId,
   tabToggleBroadcastInputCmdId,
 } from '../../common/Types';
 import { KeybindingWeight, keybindingsRegistry } from './KeybindingsRegistry';
@@ -17,9 +18,10 @@ import { getFocusedList, refreshAllLists } from '../component/List';
 import { BroadcastInputService } from '../service/BroadcastInputService';
 import { Group, SettingsItem, ShortcutsItem, SplitItem } from '../Types';
 import { terminals, wrapper } from '../globals';
-import { collectAllItems, getTileRows } from '../utils';
+import { collectAllItems, findActiveItem, getTileRows } from '../utils';
 import { BodyLayoutService } from '../layout/BodyLayout';
 import { SessionPartService } from '../part/SessionPart';
+import { closeAllTabs, closeOtherTabs } from '../part/tab/Tab';
 
 /**
  * 탭 정렬(Align) contribution.
@@ -98,6 +100,32 @@ function alignTabs(build: (groups: Group[]) => SplitItem): void {
  * Note. mac 개발 모드에서는 electron-debug가 ⌘⌥I를 DevTools로 먼저 잡는다.
  *       main.ts에서 그 등록을 풀어주고 있다(DevTools는 F12로 계속 열린다).
  */
+
+/**
+ * 탭 닫기(Close Others / Close All) contribution.
+ *
+ * 대상은 active 탭이 속한 그룹이다. 동작은 탭 우클릭 메뉴와 같다.
+ */
+
+keybindingsRegistry.registerCommandAndKeybindingRule({
+  id: tabCloseOthersCmdId,
+  title: () => localize('command.tabCloseOthers', 'Close Other Tabs'),
+  weight: KeybindingWeight.Core,
+  handler: () => {
+    const active = findActiveItem(wrapper.tree, 0, []);
+    if (active) closeOtherTabs(active.item);
+  },
+});
+
+keybindingsRegistry.registerCommandAndKeybindingRule({
+  id: tabCloseAllCmdId,
+  title: () => localize('command.tabCloseAll', 'Close All Tabs'),
+  weight: KeybindingWeight.Core,
+  handler: () => {
+    const active = findActiveItem(wrapper.tree, 0, []);
+    if (active) closeAllTabs(active.item);
+  },
+});
 
 keybindingsRegistry.registerCommandAndKeybindingRule({
   id: tabToggleBroadcastInputCmdId,

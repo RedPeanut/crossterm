@@ -10,6 +10,8 @@ import { wrapper } from '../../globals';
 import { cleanSingleSplitItemOnce, collectVisibleItems, findItemById } from '../../utils';
 import { isSplitItem, SplitItem } from '../../Types';
 import { Term } from '../content/Term';
+import { ContextMenuItem } from '../../../common/Types';
+import { popup } from '../../util/contextmenu';
 
 export class Tab extends Disposable {
 
@@ -171,72 +173,10 @@ export class Tab extends Disposable {
     }));
   }
 
-  /**
-   * 탭(터미널)을 닫는다.
-   * 트리에서 항목을 빼고, 빠진 자리의 selected/active를 이웃에게 넘긴 뒤 SessionPart를 다시 만든다.
-   */
+  /** 탭(터미널)을 닫는다. */
   onClick_closeBtn(e: any): void {
     e.stopPropagation();
-
-    const item = this.item;
-
-    const find_curr = findItemById(wrapper.tree, 0, [], item.uid);
-    if (!find_curr) return;
-
-    const { index, pos, group, splitItem } = find_curr;
-
-    const view = item.view;
-
-    // 터미널 정리: main의 pty/ssh 종료 + renderer 쪽 xterm/리스너 해제
-    // (Term.uid는 item.uid와 별개이며, main은 Term.uid로 터미널을 관리한다)
-    if (item.kind === 'terminal') {
-      window.ipc.send('terminal close', { uid: (view as Term).uid });
-    }
-    view.dispose();
-    view.element.remove();
-    item.view = undefined;
-
-    // find this in wrapper n remove
-    let next: TabItem | undefined;
-    if (group.length > 1) {
-      group.splice(pos, 1);
-      // 같은 그룹에 남은 탭이 있으면 오른쪽(없으면 왼쪽) 탭이 이어받는다.
-      next = group[Math.min(pos, group.length - 1)];
-      if (item.selected) next.selected = true;
-    } else {
-      splitItem.list.splice(index[index.length - 1], 1);
-    }
-
-    if (wrapper.tree.list.length === 1) {
-      if (isSplitItem(wrapper.tree.list[0]))
-        wrapper.tree = wrapper.tree.list[0] as SplitItem;
-    } else
-      cleanSingleSplitItemOnce(wrapper.tree);
-
-    // 닫은 탭이 active였다면 새 active를 정한다. 그룹째 사라졌으면 화면에 보이는 첫 터미널로 넘긴다.
-    if (item.active) {
-      if (!next) next = collectVisibleItems(wrapper.tree)[0];
-      if (next) {
-        next.selected = true;
-        next.active = true;
-      }
-    } else
-      next = undefined;
-
-    // body layout recreate
-    const bodyLayoutService: BodyLayoutService = getService(bodyLayoutServiceId);
-    const sessionPartService: SessionPartService = getService(sessionPartServiceId);
-    bodyLayoutService.recreate();
-    bodyLayoutService.layout(0, 0); // not use param
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      sessionPartService.fit();
-
-      // next?.view?.updateStatusbar();
-      if (next) {
-        if (next.kind === 'terminal')
-          next.view?.updateStatusbar();
-      }
-    }));
+    closeTab(this.item);
   }
 
   updateStatus(status: ConnStatus): void {
@@ -251,6 +191,21 @@ export class Tab extends Disposable {
     const el = this.element = $('.tab');
     if (this.item.selected) el.classList.add('selected');
     if (this.item.active) el.classList.add('active');
+
+    this._register(_addEventListener(el, 'contextmenu', (e: PointerEvent) => {
+      const items: ContextMenuItem[] = [
+        {
+          label: localize('tab.closeOthers', 'Close Others'),
+          enabled: this.tabs.length > 1,
+          click: () => closeOtherTabs(this.item)
+        },
+        {
+          label: localize('tab.closeAll', 'Close All'),
+          click: () => closeAllTabs(this.item)
+        }
+      ];
+      popup(items);
+    }));
 
     el.draggable = true;
     // el.onmousedown = this.onMouseDown.bind(this);
@@ -342,3 +297,108 @@ export class Tab extends Disposable {
   }
 }
 
+/**
+ * 탭(터미널) 하나를 트리에서 빼고 view를 정리한다.
+ * 같은 그룹에 남은 탭이 있으면 오른쪽(없으면 왼쪽) 탭을 돌려주고, 닫힌 탭이 selected였다면 그 탭이 이어받는다.
+ * 레이아웃 갱신은 하지 않는다. 여러 탭을 닫을 때 한 번만 하도록 호출한 쪽에서 finishClose()를 부른다.
+ */
+function removeItem(item: TabItem): TabItem | undefined {
+  const find_curr = findItemById(wrapper.tree, 0, [], item.uid);
+  if (!find_curr) return undefined;
+
+  const { index, pos, group, splitItem } = find_curr;
+
+  const view = item.view;
+
+  // 터미널 정리: main의 pty/ssh 종료 + renderer 쪽 xterm/리스너 해제
+  // (Term.uid는 item.uid와 별개이며, main은 Term.uid로 터미널을 관리한다)
+  if (item.kind === 'terminal') {
+    window.ipc.send('terminal close', { uid: (view as Term).uid });
+  }
+  view.dispose();
+  view.element.remove();
+  item.view = undefined;
+
+  // find this in wrapper n remove
+  let next: TabItem | undefined;
+  if (group.length > 1) {
+    group.splice(pos, 1);
+    next = group[Math.min(pos, group.length - 1)];
+    if (item.selected) next.selected = true;
+  } else {
+    splitItem.list.splice(index[index.length - 1], 1);
+  }
+
+  if (wrapper.tree.list.length === 1) {
+    if (isSplitItem(wrapper.tree.list[0]))
+      wrapper.tree = wrapper.tree.list[0] as SplitItem;
+  } else
+    cleanSingleSplitItemOnce(wrapper.tree);
+
+  return next;
+}
+
+/**
+ * 탭을 닫은 뒤 마무리: 새 active를 지정하고 SessionPart를 다시 만든다.
+ * next가 없으면 active를 넘기지 않는다. (닫힌 탭 중에 active가 없었던 경우)
+ */
+function finishClose(next: TabItem | undefined): void {
+  if (next) {
+    next.selected = true;
+    next.active = true;
+  }
+
+  // body layout recreate
+  const bodyLayoutService: BodyLayoutService = getService(bodyLayoutServiceId);
+  const sessionPartService: SessionPartService = getService(sessionPartServiceId);
+  bodyLayoutService.recreate();
+  bodyLayoutService.layout(0, 0); // not use param
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    sessionPartService.fit();
+
+    if (next?.kind === 'terminal')
+      next.view?.updateStatusbar();
+  }));
+}
+
+/**
+ * 탭(터미널)을 닫는다.
+ * 트리에서 항목을 빼고, 빠진 자리의 selected/active를 이웃에게 넘긴 뒤 SessionPart를 다시 만든다.
+ */
+export function closeTab(item: TabItem): void {
+  if (!findItemById(wrapper.tree, 0, [], item.uid)) return;
+
+  const next = removeItem(item);
+
+  // 닫은 탭이 active였다면 새 active를 정한다. 그룹째 사라졌으면 화면에 보이는 첫 터미널로 넘긴다.
+  finishClose(item.active ? next ?? collectVisibleItems(wrapper.tree)[0] : undefined);
+}
+
+/** 같은 그룹에서 item만 남기고 나머지를 닫는다. (탭 우클릭 메뉴, Tab > Close Others) */
+export function closeOtherTabs(item: TabItem): void {
+  const group = findItemById(wrapper.tree, 0, [], item.uid)?.group;
+  if (!group) return;
+
+  const others = group.filter(t => t !== item);
+  if (others.length === 0) return;
+
+  const hadActive = others.some(t => t.active);
+  others.forEach(t => removeItem(t));
+
+  // 남은 탭은 item 하나뿐이므로 selected를 받고, 닫힌 탭 중에 active가 있었다면 active도 이어받는다.
+  item.selected = true;
+  finishClose(hadActive ? item : undefined);
+}
+
+/** item이 속한 그룹의 탭을 모두 닫는다. (탭 우클릭 메뉴, Tab > Close All) */
+export function closeAllTabs(item: TabItem): void {
+  const group = findItemById(wrapper.tree, 0, [], item.uid)?.group;
+  if (!group) return;
+
+  const targets = [...group];
+  const hadActive = targets.some(t => t.active);
+  targets.forEach(t => removeItem(t));
+
+  // 그룹째 사라지므로 active였다면 화면에 보이는 첫 터미널로 넘긴다.
+  finishClose(hadActive ? collectVisibleItems(wrapper.tree)[0] : undefined);
+}
