@@ -1,7 +1,7 @@
 import { AuthenticationType, Client, ClientChannel, ClientErrorExtensions, AnyAuthMethod, KeyboardInteractiveCallback, NegotiatedAlgorithms, Prompt } from 'ssh2';
 import { EventEmitter } from 'events';
 import DataBatcher from './DataBatcher';
-import { TerminalBase, TerminalBaseOptions } from './TerminalBase';
+import { resolveUtf8Lang, TerminalBase, TerminalBaseOptions } from './TerminalBase';
 // import { TerminalOptions } from 'main/Types';
 
 interface TerminalSshOptions extends TerminalBaseOptions {}
@@ -102,17 +102,22 @@ export class TerminalSsh extends TerminalBase {
       this.emit('connected');
 
       // open shell channel
-      conn.shell({ term: 'xterm-256color' }, {}, (err, stream) => {
-        if (err) throw err;
-        stream.on('close', () => {
-          console.log('Stream :: close');
-          conn.end();
-        }).on('data', (data: any) => {
-          //console.log('OUTPUT: ' + data);
-          this.batcher?.write(data);
-        });
-        this.stream = stream;
-      });
+      // ssh 클라이언트(SendEnv LANG)처럼 LANG을 보낸다. 서버가 AcceptEnv로 허용하지 않으면 무시된다.
+      conn.shell(
+        { term: 'xterm-256color' },
+        { env: { LANG: resolveUtf8Lang() } },
+        (err, stream) => {
+          if (err) throw err;
+          stream.on('close', () => {
+            console.log('Stream :: close');
+            conn.end();
+          }).on('data', (data: any) => {
+            //console.log('OUTPUT: ' + data);
+            this.batcher?.write(data);
+          });
+          this.stream = stream;
+        }
+      );
     });
     conn.on('error', (error: Error & ClientErrorExtensions) => {
       /* console.log('error =', error);

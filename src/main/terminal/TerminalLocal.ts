@@ -2,7 +2,7 @@ import os from 'os';
 import { IPty, spawn } from 'node-pty';
 import { EventEmitter } from 'events';
 import DataBatcher from './DataBatcher';
-import { TerminalBase, TerminalBaseOptions } from './TerminalBase';
+import { TerminalBase, TerminalBaseOptions, withUtf8Locale } from './TerminalBase';
 // import DataBatcher from 'main/terminal/DataBatcher'; // why not
 
 interface TerminalLocalOptions extends TerminalBaseOptions {}
@@ -29,7 +29,7 @@ export class TerminalLocal extends TerminalBase {
       cols: 80,
       rows: 24,
       cwd: process.cwd(),
-      env: process.env
+      env: withUtf8Locale(process.env)
     });
 
     this.batcher = new DataBatcher(uid);
