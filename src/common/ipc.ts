@@ -41,6 +41,7 @@ export type MainEvents =
   | 'get package json'
   | 'read sessions dir'
   | 'get sessions dir'
+  | 'write session file'
 
   //
   | 'open context menu'

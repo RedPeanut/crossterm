@@ -4,6 +4,7 @@ import { FileService } from '../../common/service/FileService';
 import { DirentExt, ListItemElem } from '../../common/Types';
 import { EnvironmentService } from '../../common/service/EnvironmentService';
 import { v4 as uuidv4 } from 'uuid';
+import { decryptPassword, encryptPassword } from '../util/passwordCrypto';
 
 export class AppService {
 
@@ -41,6 +42,10 @@ export class AppService {
         const reads = await this.fileService.readFile(path.join(item.path, item.name));
         // console.log('reads =', reads.toString('utf8'));
         const parsed = JSON.parse(reads.toString('utf8'));
+        // renderer 에는 복호화한 값을 넘긴다. 다른 컴퓨터에서 암호화된 값은 쓸 수 없으므로 비운다
+        if (typeof parsed?.url?.password === 'string') {
+          parsed.url.password = decryptPassword(parsed.url.password) ?? '';
+        }
 
         files.push({
           ...item,
@@ -83,6 +88,18 @@ export class AppService {
 
   getSessionsDir(): string {
     return this.environmentService.userDataPath + path.sep + 'user' + path.sep + 'sessions';
+  }
+
+  /**
+   * 세션 파일을 저장한다. url.password 는 machine id 키로 암호화해서 쓴다.
+   * 세션 폴더 밖의 경로에는 쓰지 않는다.
+   */
+  async writeSessionFile(filePath: string, content: Partial<ListItemElem>): Promise<void> {
+    const relative = path.relative(this.getSessionsDir(), path.resolve(filePath));
+    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+      throw new Error(`Not a session file: ${filePath}`);
+    }
+    await this.fileService.writeFileAtomic(filePath, JSON.stringify(encryptSessionData(content), null, 2));
   }
 
   async readSessionsDir(): Promise<ListItemElem[]> {
@@ -135,4 +152,10 @@ export class AppService {
     return await this.readdir(sessionsDir, 0, null);
   }
 
+}
+
+/** 세션 파일 내용의 url.password 를 암호화한 사본을 돌려준다 (이미 암호화된 값과 빈 값은 그대로) */
+export function encryptSessionData<T extends { url?: { password?: string } }>(data: T): T {
+  if (!data?.url?.password) return data;
+  return { ...data, url: { ...data.url, password: encryptPassword(data.url.password) } };
 }

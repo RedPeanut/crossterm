@@ -12,6 +12,8 @@ export class AppServiceChannel implements IpcChannel {
         this.appService.readSessionsDir()],
       ['get sessions dir', () =>
         this.appService.getSessionsDir()],
+      ['write session file', (filePath, content) =>
+        this.appService.writeSessionFile(filePath, content)],
     ]);
   }
 }

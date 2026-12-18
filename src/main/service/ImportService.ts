@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { FileService } from '../../common/service/FileService';
 import { EnvironmentService } from '../../common/service/EnvironmentService';
-import { AppService } from './AppService';
+import { AppService, encryptSessionData } from './AppService';
 import { EXPORT_FORMAT, EXPORT_VERSION, ExportedData, ExportedSessionNode } from './ExportService';
 
 export type ImportItemId = 'sessions' | 'settings';
@@ -108,7 +108,8 @@ export class ImportService {
         await fs.promises.mkdir(folder, { recursive: true });
         await this.writeSessions(folder, node.children, onExist, log);
       } else {
-        const content = node.raw ?? JSON.stringify(node.data ?? {}, null, 2);
+        // 평문 비밀번호는 이 컴퓨터의 키로 암호화한다. 다른 컴퓨터에서 암호화된 값은 그대로 둔다
+        const content = node.raw ?? JSON.stringify(encryptSessionData(node.data ?? {}), null, 2);
         await this.writeFile(target, content, onExist, log);
       }
     }

@@ -517,7 +517,8 @@ export class List extends Disposable {
         if (item.type !== 'folder') {
           const content: Partial<ListItemElem> = { type: item.type, url: item.url };
           if (item.description != null) content.description = item.description;
-          await fileService.writeFileAtomic(target, JSON.stringify(content, null, 2));
+          // 비밀번호 암호화는 main 에서 한다
+          await window.ipc.invoke('write session file', target, content);
         }
 
         const newName = item.title;
