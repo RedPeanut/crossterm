@@ -1051,6 +1051,7 @@ body { height: 100%; }
 }
 
 .shortcuts .table {
+  position: relative; /* 열 폭 조절 sash의 기준 */
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1062,8 +1063,20 @@ body { height: 100%; }
 .shortcuts .table-header,
 .shortcuts .row {
   display: grid;
-  grid-template-columns: 52px minmax(160px, 2fr) minmax(140px, 1fr) minmax(120px, 1fr) 72px;
+  /* 열 폭을 sash로 조절하면 Shortcuts.ts가 .table에 --shortcuts-columns를 지정한다. */
+  grid-template-columns: var(--shortcuts-columns, 52px minmax(160px, 2fr) minmax(140px, 1fr) minmax(120px, 1fr) 72px);
   align-items: center;
+}
+
+/* 열 경계선. hover/드래그 강조는 .sash:before가 그리므로 :after에 항상 보이는 흐린 선을 둔다. (상세 정보 표의 .table-sash와 같은 모양) */
+.shortcuts .table > .sash::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  left: calc(4px / 2);
+  width: 0;
+  height: 100%;
+  border-left: 1px solid var(--ct-table-columnsBorder);
 }
 
 .shortcuts .table-header {

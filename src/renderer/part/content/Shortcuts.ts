@@ -3,11 +3,22 @@ import { TabContent } from './Types';
 import { Disposable, DisposableStore } from '../../../common/base/lifecycle';
 import { localize } from '../../../common/nls';
 import { UserKeybindingEntry, UserKeybindingsService } from '../../../common/service/UserKeybindingsService';
-import { getService, keybindingServiceId, userKeybindingsServiceId } from '../../Service';
+import { getService, keybindingServiceId, storageServiceId, userKeybindingsServiceId } from '../../Service';
 import { ShortcutsItem } from '../../Types';
 import { Chord } from '../../key/Keybinding';
 import { changeKeybinding, findConflicts, resetKeybinding } from '../../key/KeybindingsEditorModel';
 import { KeybindingListItem, KeybindingService } from '../../service/KeybindingService';
+import { Orientation, Sash } from '../../component/Sash';
+import { clamp } from '../../../common/util/numbers';
+import { StorageService } from '../../../common/service/StorageService';
+import { renderer } from '../..';
+
+/** 맨 앞 버튼 열 폭. index.css의 기본 grid-template-columns와 같아야 한다. */
+const ACTIONS_COLUMN_SIZE = 52;
+/** sash로 줄일 수 있는 명령/키 바인딩/When 열의 최소 폭 */
+const COLUMN_MIN_SIZE = 60;
+/** 남은 폭을 차지하는 마지막(원본) 열의 최소 폭 */
+const SOURCE_COLUMN_MIN_SIZE = 72;
 
 /** 표의 한 줄 */
 interface ShortcutRow {
@@ -50,6 +61,8 @@ export class Shortcuts extends Disposable implements TabContent {
   private recording: Recording | undefined;
   /** 다음 render 뒤 포커스를 줄 커맨드. 저장 후 다시 그려도 편집하던 줄에 머물게 한다. */
   private focusAfterRender: string | undefined;
+  /** 열 경계 sash 위치/높이를 다시 맞춘다. 검색으로 보이는 행 수가 바뀌면 높이가 달라진다. */
+  private layoutColumnSashes: () => void = () => { };
 
   constructor(parent: HTMLElement, item: ShortcutsItem) {
     super();
@@ -71,14 +84,21 @@ export class Shortcuts extends Disposable implements TabContent {
     const table = append(el, $('.table'));
     const columns = append(table, $('.table-header'));
     append(columns, $('.cell.actions'));
-    append(columns, $('.cell')).textContent = localize('shortcuts.column.command', 'Command');
-    append(columns, $('.cell')).textContent = localize('shortcuts.column.keybinding', 'Keybinding');
-    append(columns, $('.cell')).textContent = localize('shortcuts.column.when', 'When');
+    const resizableCells = [
+      localize('shortcuts.column.command', 'Command'),
+      localize('shortcuts.column.keybinding', 'Keybinding'),
+      localize('shortcuts.column.when', 'When'),
+    ].map(label => {
+      const cell = append(columns, $('.cell'));
+      cell.textContent = label;
+      return cell;
+    });
     append(columns, $('.cell')).textContent = localize('shortcuts.column.source', 'Source');
 
     const rowsContainer = this.rowsContainer = append(table, $('.rows'));
     this.emptyMessage = append(table, $('.empty'));
     this.emptyMessage.textContent = localize('shortcuts.search.noResults', 'No keybindings found');
+    this.createColumnSashes(table, columns, resizableCells);
 
     // 행은 다시 그릴 때마다 새로 만들므로 리스너는 컨테이너 한 곳에서 위임 처리한다.
     this._register(_addEventListener(rowsContainer, 'click', (e: MouseEvent) => this.onClick(e)));
@@ -99,6 +119,79 @@ export class Shortcuts extends Disposable implements TabContent {
   }
 
   fit(): void {}
+
+  /**
+   * 명령 | 키 바인딩 | When | 원본 열 경계마다 sash를 두어 열 폭을 조절한다.
+   * 드래그하면 그 sash 왼쪽 열의 폭이 바뀌고, 남는 폭은 마지막(원본) 열이 차지한다.
+   * 더블클릭하면 기본 비율(index.css)로 되돌린다. 폭은 layoutState에 저장한다.
+   *
+   * 열 폭은 표 전체(.table)의 CSS 변수 `--shortcuts-columns`로 header와 모든 행에 함께 적용한다.
+   * 표가 좁아지면 grid가 열을 최소 폭까지 줄이므로, sash 위치는 저장한 값이 아니라 실제 그려진 header 칸에서 읽는다.
+   */
+  /**
+   * 열 경계 sash 높이. 마지막으로 보이는 행의 아래 끝에서 끝내고, 행이 넘쳐 스크롤되면 스크롤 영역의 아래 끝에서 끝낸다.
+   * (.rows는 flex: 1이라 행이 적어도 남은 높이를 다 차지하고 scrollHeight도 그 높이 이상이므로, 행 위치를 직접 잰다)
+   * 행과 sash의 위치 기준(offsetParent)은 둘 다 .table이다.
+   */
+  private columnSashHeight(rows: HTMLElement): number {
+    const viewBottom = rows.offsetTop + rows.clientHeight;
+    const lastRow = this.rows.filter(row => row.element.style.display !== 'none').pop()?.element;
+    if (!lastRow) {
+      return rows.offsetTop; // 검색 결과가 없으면 header 아래에서 끝낸다.
+    }
+    return Math.min(viewBottom, lastRow.offsetTop + lastRow.offsetHeight - rows.scrollTop);
+  }
+
+  private createColumnSashes(table: HTMLElement, columns: HTMLElement, cells: HTMLElement[]): void {
+    // 사용자가 정한 열 폭(명령, 키 바인딩, When). 없으면 CSS 기본 비율을 쓴다.
+    let sizes: number[] | null = renderer.layoutState.shortcuts_column_sizes ?? null;
+    let startSizes: number[] = [];
+
+    const rows = this.rowsContainer;
+    const sashes = cells.map(cell => this._register(new Sash(table, {
+      getVerticalSashLeft: () => cell.offsetLeft + cell.offsetWidth,
+      getVerticalSashHeight: () => this.columnSashHeight(rows),
+    }, { orientation: Orientation.VERTICAL })));
+
+    const layoutSashes = this.layoutColumnSashes = () => sashes.forEach(sash => sash.layout());
+    const apply = () => {
+      if (sizes) {
+        const tracks = sizes.map(size => `minmax(${COLUMN_MIN_SIZE}px, ${size}px)`).join(' ');
+        table.style.setProperty('--shortcuts-columns', `${ACTIONS_COLUMN_SIZE}px ${tracks} minmax(${SOURCE_COLUMN_MIN_SIZE}px, 1fr)`);
+      } else {
+        table.style.removeProperty('--shortcuts-columns');
+      }
+      layoutSashes();
+    };
+    const save = () => {
+      renderer.layoutState.shortcuts_column_sizes = sizes;
+      (getService(storageServiceId) as StorageService).set('layoutState', JSON.stringify(renderer.layoutState));
+    };
+
+    sashes.forEach((sash, i) => {
+      // 기본 비율이거나 표가 좁아 줄어든 상태에서도 화면에 보이는 폭에서 출발한다.
+      this._register(sash._onSashStart(() => startSizes = cells.map(cell => cell.offsetWidth)));
+      this._register(sash._onSashChange(e => {
+        const others = startSizes.reduce((sum, size, j) => j === i ? sum : sum + size, 0);
+        const max = Math.max(COLUMN_MIN_SIZE, columns.clientWidth - ACTIONS_COLUMN_SIZE - others - SOURCE_COLUMN_MIN_SIZE);
+        sizes = startSizes.slice();
+        sizes[i] = clamp(startSizes[i] + e.currentX - e.startX, COLUMN_MIN_SIZE, max);
+        apply();
+      }));
+      this._register(sash._onSashEnd(() => save()));
+      this._register(sash._onSashReset(() => {
+        sizes = null;
+        apply();
+        save();
+      }));
+    });
+
+    apply();
+    // 창 크기가 바뀌거나, 숨겨져 있던 탭이 보이게 되면(폭 0 -> 실제 폭) sash 위치를 다시 맞춘다.
+    const observer = new ResizeObserver(() => layoutSashes());
+    observer.observe(table);
+    this._register({ dispose: () => observer.disconnect() });
+  }
 
   private render(): void {
     this.endRecording();
@@ -160,6 +253,7 @@ export class Shortcuts extends Disposable implements TabContent {
       visibleCount += visible ? 1 : 0;
     }
     this.emptyMessage.style.display = visibleCount === 0 ? '' : 'none';
+    this.layoutColumnSashes();
   }
 
   private onClick(e: MouseEvent): void {

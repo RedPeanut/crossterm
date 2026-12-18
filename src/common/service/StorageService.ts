@@ -28,6 +28,7 @@ export function createDefaultLayoutState() {
     sidebar_size: 240, // SIDEBAR_WIDTH
 
     settings_toc_size: 160, // 설정 탭 좌측 카테고리 목록 폭
+    shortcuts_column_sizes: null as number[] | null, // 단축키 탭 명령/키 바인딩/When 열 폭. null이면 기본 비율
 
     paneview: [
       { name: 'sessions', collapsed: [ false, false ], sizeType: [ 'fill_parent', null ], size: [ null, 200 ], preferredHeight: [ null, 200 ] },
