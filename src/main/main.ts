@@ -437,6 +437,10 @@ class MainWindow extends Disposable {
       this.browserWindow?.webContents.send('keybindings changed');
     }));
     const appService = setService(appServiceId, new AppService(environmentService, fileService));
+    // 세션 폴더가 바뀌면 (앱 밖에서 바꾼 것 포함) renderer 가 목록을 다시 읽게 한다
+    this._register(appService.watchSessionsDir(() => {
+      this.browserWindow?.webContents.send('sessions changed');
+    }));
     const dialogService = setService(dialogServiceId, new MainDialogService());
     const exportService = new ExportService(environmentService, fileService, storageService, appService, app.getVersion());
     const importService = new ImportService(environmentService, fileService, appService, () => configurationService.reload());

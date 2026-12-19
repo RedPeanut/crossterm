@@ -5,6 +5,7 @@ import { DirentExt, ListItemElem } from '../../common/Types';
 import { EnvironmentService } from '../../common/service/EnvironmentService';
 import { v4 as uuidv4 } from 'uuid';
 import { decryptPassword, encryptPassword } from '../util/passwordCrypto';
+import { IDisposable } from '../../common/base/lifecycle';
 
 export class AppService {
 
@@ -100,6 +101,48 @@ export class AppService {
       throw new Error(`Not a session file: ${filePath}`);
     }
     await this.fileService.writeFileAtomic(filePath, JSON.stringify(encryptSessionData(content), null, 2));
+  }
+
+  /**
+   * 세션 폴더(하위 포함)를 감시해서 바뀌면 onChange 를 부른다.
+   * 저장 한 번에도 임시 파일 생성/rename 처럼 이벤트가 여러 번 오므로 delay 동안 모아서 한 번만 알린다.
+   */
+  watchSessionsDir(onChange: () => void, delay: number = 100): IDisposable {
+    const sessionsDir = this.getSessionsDir();
+    fs.mkdirSync(sessionsDir, { recursive: true });
+
+    let timer: NodeJS.Timeout | undefined;
+    const fire = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = undefined;
+        onChange();
+      }, delay);
+    };
+
+    let watcher: fs.FSWatcher | undefined;
+    try {
+      watcher = fs.watch(sessionsDir, { recursive: true }, (eventType, filename) => {
+        // 목록에서 빼는 파일(.DS_Store 등)만 바뀐 것은 알릴 필요가 없다
+        const names = typeof filename === 'string' ? filename.split(/[\\/]/) : [];
+        const filters = this.ignoreFileFolder.split(',');
+        if (names.some(name => filters.includes(name))) return;
+        fire();
+      });
+      // 감시 중인 폴더가 지워지는 등의 오류로 앱이 죽지 않게 한다
+      watcher.on('error', error => console.error('sessions watcher error:', error));
+    } catch (error) {
+      console.error('failed to watch sessions dir:', error);
+    }
+
+    return {
+      dispose: () => {
+        if (timer) clearTimeout(timer);
+        timer = undefined;
+        watcher?.close();
+        watcher = undefined;
+      }
+    };
   }
 
   async readSessionsDir(): Promise<ListItemElem[]> {

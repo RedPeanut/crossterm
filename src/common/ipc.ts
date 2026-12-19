@@ -88,17 +88,10 @@ export type RenderEvents =
 
   // app
   | 'app quit request'
-
-  // configuration
   | 'configuration changed'
-
-  // keybindings
   | 'keybindings changed'
-
-  // command (네이티브 메뉴 클릭 -> renderer의 커맨드 실행)
+  | 'sessions changed'
   | 'execute command'
-
-  // 
   | 'contextmenu close'
 ;
 

@@ -127,6 +127,8 @@ export class List extends Disposable {
   focusedId: string | undefined;
   /** 잘라내기/복사한 항목들의 디스크 경로. 목록을 다시 읽으면 id 가 바뀌므로 경로로 기억한다 */
   clipboard: { paths: string[], isCut: boolean } | undefined;
+  /** scheduleSync 가 걸어 둔 타이머 */
+  syncTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(container: HTMLElement,
     items: ListItemElem[],
@@ -149,6 +151,10 @@ export class List extends Disposable {
 
     allLists.add(this);
     this._register({ dispose: () => allLists.delete(this) });
+
+    // 세션 폴더가 디스크에서 바뀌면 (앱 밖에서 바꾼 것 포함) 다시 읽는다
+    this._register(window.ipc.on('sessions changed', () => this.scheduleSync()));
+    this._register({ dispose: () => clearTimeout(this.syncTimer) });
   }
 
   _onClick(e: MouseEvent, id: string): void {
@@ -466,8 +472,70 @@ export class List extends Disposable {
    * selectPaths 에 있는 항목들을 선택한다.
    */
   async refresh(selectPaths: string[] = []): Promise<void> {
-    const expanded = utils.collectExpandedPaths(this.state.items);
     const items: ListItemElem[] = await window.ipc.invoke('read sessions dir');
+    const selected = this.replaceItems(items, selectPaths);
+    if (selected.length > 0) {
+      this.revealNode(selected[selected.length-1]);
+    }
+  }
+
+  /**
+   * 디스크 변경 알림을 받으면 잠시 모았다가 목록을 다시 읽는다.
+   * 이름을 편집하는 중이면 입력이 날아가지 않게 편집이 끝날 때까지 미룬다.
+   */
+  scheduleSync(delay: number = 200): void {
+    if (this.syncTimer) clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(async () => {
+      this.syncTimer = undefined;
+      if (this.isEditing()) {
+        this.scheduleSync(500);
+        return;
+      }
+      await this.syncWithDisk();
+    }, delay);
+  }
+
+  /**
+   * 디스크의 세션 폴더와 목록이 다르면 다시 그린다. refresh 와 달리 선택, 포커스, 스크롤 위치를 그대로 둔다.
+   * 앱 안의 작업은 스스로 refresh 하므로, 그 뒤에 오는 변경 알림은 내용이 같아 건너뛴다.
+   */
+  async syncWithDisk(): Promise<void> {
+    const items: ListItemElem[] = await window.ipc.invoke('read sessions dir');
+
+    // 읽는 동안 편집을 시작했을 수 있다
+    if (this.isEditing()) {
+      this.scheduleSync(500);
+      return;
+    }
+    if (sessionsSignature(items) === sessionsSignature(this.state.items)) return;
+
+    const flattened = utils.flatten(this.nodes);
+    const selectPaths = this.state.selectedIds
+      .map(id => flattened.find(v => v.shortenedId === id))
+      .filter(v => v?.data?.path)
+      .map(getNodePath);
+    const focused = this.getFocusedNode();
+    const focusPath = focused?.data?.path ? getNodePath(focused) : undefined;
+    const scrollTop = this.element.scrollTop;
+
+    this.replaceItems(items, selectPaths, focusPath);
+    this.setScrollTop(Math.min(scrollTop, Math.max(0, this.element.scrollHeight - this.element.clientHeight)));
+  }
+
+  /** 이름 편집(새 항목 포함)이나 상세/등록정보 입력란에 입력 중인지 */
+  isEditing(): boolean {
+    const active = document.activeElement;
+    return !!this.tree.querySelector('input.title')
+      || active instanceof HTMLInputElement
+      || active instanceof HTMLSelectElement;
+  }
+
+  /**
+   * items 로 트리를 새로 그린다. 펼침 상태는 유지하고 selectPaths 에 있는 항목들을 선택한다.
+   * 포커스는 focusPath 항목, 없으면 마지막 선택 항목에 둔다. 선택된 노드들을 돌려준다.
+   */
+  private replaceItems(items: ListItemElem[], selectPaths: string[], focusPath?: string): Node[] {
+    const expanded = utils.collectExpandedPaths(this.state.items);
     utils.applyTreeViewState(items, expanded);
 
     // ListPane 의 더블클릭이 renderer.sessions 에서 id 로 항목을 찾으므로 같이 바꾼다
@@ -487,18 +555,20 @@ export class List extends Disposable {
     };
     this.renderNodes();
 
-    const selected = utils.flatten(this.nodes).filter(v => v.data?.path && selectPaths.includes(getNodePath(v)));
+    const flattened = utils.flatten(this.nodes).filter(v => v.data?.path);
+    const selected = flattened.filter(v => selectPaths.includes(getNodePath(v)));
     for (const node of selected) {
       node.node.classList.add('selected');
       this.state.selectedIds.push(node.shortenedId);
     }
-    if (selected.length > 0) {
-      this.setFocused(selected[selected.length-1]);
-      this.revealNode(selected[selected.length-1]);
+    const focused = (focusPath && flattened.find(v => getNodePath(v) === focusPath)) || selected[selected.length-1];
+    if (focused) {
+      this.setFocused(focused);
     }
 
     this.notifySelectionChange();
     this.setScrollVisibility();
+    return selected;
   }
 
   /**
@@ -1103,6 +1173,21 @@ function basename(path: string): string {
 /** 노드가 가리키는 파일/폴더의 전체 경로 (data.path 는 상위 폴더 경로다) */
 function getNodePath(node: Node): string {
   return joinPath(node.data.path, node.data.name);
+}
+
+/** 목록에 보이는 내용이 같은지 비교하기 위한 문자열. 매번 바뀌는 id, 펼침 상태, mtime/size 와 순서는 무시한다 */
+const signatureIgnoredKeys = new Set(['id', 'isCollapsed', 'mtime', 'size', 'children']);
+
+function sessionsSignature(items: ListItemElem[]): string {
+  const entries: string[] = [];
+  const walk = (list: ListItemElem[]): void => {
+    for (const item of list) {
+      entries.push(JSON.stringify(item, (key, value) => signatureIgnoredKeys.has(key) ? undefined : value));
+      if (item.children) walk(item.children);
+    }
+  };
+  walk(items);
+  return entries.sort().join('\n');
 }
 
 /** VS Code 와 같이 'a.txt' -> 'a copy.txt' -> 'a copy 2.txt' 순으로 비어 있는 이름을 찾는다 */
