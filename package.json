@@ -212,8 +212,8 @@
     ],
     "publish": {
       "provider": "github",
-      "owner": "zamong99",
-      "repo": "https://github.com/RedPeanut/crossterm"
+      "owner": "RedPeanut",
+      "repo": "crossterm"
     }
   },
   "collective": {
