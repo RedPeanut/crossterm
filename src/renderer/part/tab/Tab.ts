@@ -7,7 +7,7 @@ import { bodyLayoutServiceId, getService, sessionPartServiceId } from '../../Ser
 import { Disposable } from '../../../common/base/lifecycle';
 import { BodyLayoutService } from '../../layout/BodyLayout';
 import { wrapper } from '../../globals';
-import { cleanSingleSplitItemOnce, collectVisibleItems, findItemById } from '../../utils';
+import { cleanSingleSplitItemOnce, collectSelectedItems, findItemById } from '../../utils';
 import { isSplitItem, SplitItem } from '../../Types';
 import { Term } from '../content/Term';
 import { ContextMenuItem } from '../../../common/Types';
@@ -368,10 +368,15 @@ function finishClose(next: TabItem | undefined): void {
 export function closeTab(item: TabItem): void {
   if (!findItemById(wrapper.tree, 0, [], item.uid)) return;
 
-  const next = removeItem(item);
+  let next = removeItem(item);
 
-  // 닫은 탭이 active였다면 새 active를 정한다. 그룹째 사라졌으면 화면에 보이는 첫 터미널로 넘긴다.
-  finishClose(item.active ? next ?? collectVisibleItems(wrapper.tree)[0] : undefined);
+  // 닫은 탭이 active였다면 새 active를 정한다. 그룹째 사라졌으면 화면에 보이는 첫 아이템(settings/shortcuts 포함)으로 넘긴다.
+  if (item.active) {
+    if (next == null || next == undefined)
+      next = collectSelectedItems(wrapper.tree)[0];
+    finishClose(next);
+  } else
+    finishClose(undefined);
 }
 
 /** 같은 그룹에서 item만 남기고 나머지를 닫는다. (탭 우클릭 메뉴, Tab > Close Others) */
@@ -399,6 +404,6 @@ export function closeAllTabs(item: TabItem): void {
   const hadActive = targets.some(t => t.active);
   targets.forEach(t => removeItem(t));
 
-  // 그룹째 사라지므로 active였다면 화면에 보이는 첫 터미널로 넘긴다.
-  finishClose(hadActive ? collectVisibleItems(wrapper.tree)[0] : undefined);
+  // 그룹째 사라지므로 active였다면 화면에 보이는 첫 아이템(settings/shortcuts 포함)으로 넘긴다.
+  finishClose(hadActive ? collectSelectedItems(wrapper.tree)[0] : undefined);
 }

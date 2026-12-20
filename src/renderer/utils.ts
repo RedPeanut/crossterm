@@ -55,7 +55,16 @@ export function findItemById(curr: SplitItem, depth: number, index: number[], id
  * 나중에 생긴 터미널이 방송 집합에 저절로 끼어들 경로가 없다.
  */
 export function collectVisibleItems(curr: SplitItem): RenderTerminalItem[] {
-  const result: RenderTerminalItem[] = [];
+  return collectSelectedItems(curr).filter((item): item is RenderTerminalItem => item.kind === 'terminal');
+}
+
+/**
+ * Group마다 selected인 아이템. collectVisibleItems와 달리 settings/shortcuts도 포함한다.
+ * 탭을 닫은 뒤 active를 넘겨받을 아이템을 고를 때 쓴다.
+ * (터미널만 고르면 남은 창에 settings/shortcuts만 보일 때 active가 유실된다)
+ */
+export function collectSelectedItems(curr: SplitItem): TabItem[] {
+  const result: TabItem[] = [];
 
   const walk = (node: SplitItem): void => {
     if (!node.list || node.list.length === 0) return;
@@ -64,7 +73,7 @@ export function collectVisibleItems(curr: SplitItem): RenderTerminalItem[] {
         walk(entry as SplitItem);
       } else {
         const selected = (entry as Group).find((item) => item.selected);
-        if (selected && selected.kind === 'terminal') result.push(selected);
+        if (selected) result.push(selected);
       }
     }
   };
