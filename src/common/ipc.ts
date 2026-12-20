@@ -37,17 +37,6 @@ export type MainEvents =
   | 'storage set'
   | 'storage delete'
 
-  // action
-  | 'get package json'
-  | 'read sessions dir'
-  | 'get sessions dir'
-  | 'write session file'
-
-  //
-  | 'open context menu'
-  | 'command'
-  | 'contextmenu'
-
   // file or folder op
   | 'file read'
   | 'file write atomic'
@@ -72,6 +61,15 @@ export type MainEvents =
   // clipboard
   | 'clipboard read text'
   | 'clipboard write text'
+
+  // all
+  | 'get package json'
+  | 'read sessions dir'
+  | 'get sessions dir'
+  | 'write session file'
+  | 'open context menu'
+  | 'command'
+  | 'contextmenu'
 ;
 
 // main to renderer
@@ -86,7 +84,7 @@ export type RenderEvents =
   // window
   | 'window state changed'
 
-  // app
+  // all
   | 'app quit request'
   | 'configuration changed'
   | 'keybindings changed'
