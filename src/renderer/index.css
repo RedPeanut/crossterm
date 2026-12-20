@@ -2,8 +2,10 @@
 * { margin: 0; padding: 0; user-select: none; }
 *, *:before, *:after { box-sizing: border-box; }
 
-html { height: 100%; color: var(--ct-foreground); }
-body { height: 100%; }
+/* 앱 화면은 문서 단위로 스크롤하지 않는다. 레이아웃은 window.innerWidth/innerHeight(스크롤바 폭 포함)로
+ * 크기를 잡으므로, 창을 줄이는 도중 잠깐 넘쳐 문서 스크롤바가 생기면 그 상태로 굳어 화면이 밀린다. */
+html { height: 100%; overflow: hidden; color: var(--ct-foreground); }
+body { height: 100%; overflow: hidden; }
 .scrollable { overflow-y: auto; }
 
 /* Native scrollbar: 커스텀 스크롤바(List/Tabs/Term)와 같은 폭과 색 */
