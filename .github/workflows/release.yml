@@ -1,0 +1,87 @@
+# 태그(v*)를 push 하면 mac / Windows 를 동시에 빌드해서 같은 GitHub draft release 에 올린다.
+#
+#   1) package.json, release/app/package.json 의 version 을 올리고 commit
+#   2) git tag v0.6.27 && git push origin main v0.6.27
+#   3) Actions 가 끝나면 Releases 의 draft 를 확인하고 Publish
+#
+# 이미 있는 태그로 다시 돌리려면 Actions 탭에서 "Run workflow" 에 태그를 넣는다.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '릴리스할 태그 (예: v0.6.27)'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  # 두 OS 가 동시에 업로드하면 draft 가 두 개 생길 수 있어서 먼저 하나 만들어 둔다.
+  # electron-builder 는 같은 태그의 draft 가 있으면 거기에 올린다.
+  create-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Check version matches tag
+        run: |
+          root=$(node -p "require('./package.json').version")
+          app=$(node -p "require('./release/app/package.json').version")
+          if [ "v$root" != "$TAG" ] || [ "v$app" != "$TAG" ]; then
+            echo "::error::태그($TAG)와 버전이 다릅니다. package.json=$root, release/app/package.json=$app"
+            exit 1
+          fi
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "$TAG" --generate-notes
+
+  build:
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # node-pty, sqlite3 네이티브 빌드(node-gyp)는 distutils 가 있는 Python 이 필요하다. (3.12 부터 제거됨)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # postinstall 에서 release/app 의 네이티브 모듈을 Electron 용으로 빌드한다.
+      - name: Install
+        run: npm install
+
+      - name: Build
+        run: npm run build
+
+      - name: Package and upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 코드 서명 인증서가 없으므로 키체인/인증서 자동 탐색을 끈다.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder build --publish always
