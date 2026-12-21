@@ -55,7 +55,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # windows-latest(windows-2025-vs2026)는 VS 2026 만 있어서 node-gyp 9 가 인식하지 못한다. VS 2022 가 있는 이미지로 고정.
+        os: [macos-latest, windows-2022]
     runs-on: ${{ matrix.os }}
 
     steps:
