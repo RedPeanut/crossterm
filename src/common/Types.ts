@@ -72,6 +72,7 @@ export const appSettingsCmdId = 'app.settings.cmd';
 export const appShortcutsMenuId = 'app.shortcuts';
 export const appShortcutsCmdId = 'app.shortcuts.cmd';
 export const appQuitMenuId = 'app.quit';
+export const appCheckForUpdatesCmdId = 'app.checkForUpdates.cmd';
 
 // most application specific menu category exists between edit n window
 

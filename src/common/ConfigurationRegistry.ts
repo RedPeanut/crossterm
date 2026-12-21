@@ -96,6 +96,12 @@ configurationRegistry.registerConfiguration({
       title: () => localize('settings.locale.title', 'Display Language'),
       description: () => localize('settings.locale.description', 'The display language of the app. Requires a restart to take effect.'),
     },
+    'update.checkOnStartup': {
+      type: 'boolean',
+      default: true,
+      title: () => localize('settings.update.checkOnStartup.title', 'Check for Updates on Startup'),
+      description: () => localize('settings.update.checkOnStartup.description', 'Check for a new version when the app starts and notify if one is available.'),
+    },
   },
 });
 

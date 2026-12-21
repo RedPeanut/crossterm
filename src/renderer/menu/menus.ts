@@ -1,5 +1,6 @@
 import { localize } from '../../common/nls';
 import {
+  appCheckForUpdatesCmdId,
   fileReconnCmdId, fileReconnAllCmdId, fileImportCmdId, fileExportCmdId,
   editCopyCmdId, editPasteCmdId,
   tabAlignVerticalCmdId, tabAlignHorizontalCmdId, tabAlignTilesCmdId,
@@ -55,4 +56,9 @@ menuRegistry.appendMenuItems([
   { id: MenuId.MenubarTabMenu, item: { command: { id: tabCloseAllCmdId, title: localize('menubar.closeAll', 'Close All') }, group: '2_close', order: 2 } },
 
   { id: MenuId.MenubarTabMenu, item: { command: { id: tabToggleBroadcastInputCmdId, title: localize('menubar.toggleBroadcastInput', 'Toggle Broadcast Input') }, group: '3_broadcast', order: 1 } },
+]);
+
+// Help
+menuRegistry.appendMenuItems([
+  { id: MenuId.MenubarHelpMenu, item: { command: { id: appCheckForUpdatesCmdId, title: localize('menubar.checkForUpdates', 'Check for Updates...') }, group: '1_update', order: 1 } },
 ]);

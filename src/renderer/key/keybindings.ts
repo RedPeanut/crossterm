@@ -1,5 +1,5 @@
 import {
-  appSettingsCmdId, appShortcutsCmdId,
+  appSettingsCmdId, appShortcutsCmdId, appCheckForUpdatesCmdId,
   fileImportCmdId, fileExportCmdId,
   editCopyCmdId, editPasteCmdId,
   listCutCmdId, listCopyCmdId, listPasteCmdId, listDeleteCmdId,
@@ -201,6 +201,17 @@ keybindingsRegistry.registerCommandAndKeybindingRule({
       },
     });
   },
+});
+
+/**
+ * 업데이트 확인 contribution. 확인과 결과 팝업은 main 의 UpdateService 가 한다.
+ */
+
+keybindingsRegistry.registerCommandAndKeybindingRule({
+  id: appCheckForUpdatesCmdId,
+  title: () => localize('menubar.checkForUpdates', 'Check for Updates...'),
+  weight: KeybindingWeight.Core,
+  handler: () => window.ipc.invoke('update check'),
 });
 
 /**

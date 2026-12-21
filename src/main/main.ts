@@ -49,14 +49,8 @@ import { ImportServiceChannel } from './ipc/ImportServiceChannel';
 import { getLocale, localeArgPrefix, localize, setLocale } from '../common/nls';
 import { configureLocaleSwitch, resolveAppLocale, syncAppleLanguages } from './locale';
 import { EnvironmentService } from '../common/service/EnvironmentService';
-
-class AppUpdater {
-  constructor() {
-    log.transports.file.level = 'info';
-    autoUpdater.logger = log;
-    autoUpdater.checkForUpdatesAndNotify();
-  }
-}
+import { UpdateService } from './service/UpdateService';
+import { UpdateServiceChannel } from './ipc/UpdateServiceChannel';
 
 class MainWindow extends Disposable {
   browserWindow: BrowserWindow | null = null;
@@ -445,6 +439,21 @@ class MainWindow extends Disposable {
     const exportService = new ExportService(environmentService, fileService, storageService, appService, app.getVersion());
     const importService = new ImportService(environmentService, fileService, appService, () => configurationService.reload());
 
+    // 다운로드/설치는 하지 않고 버전 확인에만 쓴다. (UpdateService 참고)
+    log.transports.file.level = 'info';
+    autoUpdater.logger = log;
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.forceDevUpdateConfig = !app.isPackaged;
+
+    const currentVersion = (!app.isPackaged && process.env.CROSSTERM_UPDATE_CURRENT_VERSION) || app.getVersion();
+    const updateService = new UpdateService({
+      updater: autoUpdater,
+      currentVersion,
+      openExternal: url => shell.openExternal(url),
+      getWindow: () => this.browserWindow ?? undefined,
+    }, storageService, configurationService, dialogService);
+
     // expose services to render
     for (const channel of [
       new FileServiceChannel(fileService),
@@ -455,6 +464,7 @@ class MainWindow extends Disposable {
       new DialogServiceChannel(dialogService),
       new ExportServiceChannel(exportService),
       new ImportServiceChannel(importService),
+      new UpdateServiceChannel(updateService),
     ]) {
       this.ipcDisposables.add(registerIpcChannel(channel));
     }
@@ -535,9 +545,8 @@ class MainWindow extends Disposable {
       return { action: 'deny' };
     });
 
-    // Remove this if your app does not use auto updates
-    // eslint-disable-next-line
-    new AppUpdater();
+    // 창이 뜬 뒤 조용히 새 버전을 확인한다. (새 버전이 있을 때만 팝업)
+    setTimeout(() => updateService.checkOnStartup(), 5000);
   }
 
   /**

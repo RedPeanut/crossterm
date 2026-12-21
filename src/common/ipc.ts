@@ -53,6 +53,9 @@ export type MainEvents =
   | 'app import load'
   | 'app import'
 
+  // update
+  | 'update check'
+
   // dialog
   | 'dialog show messagebox'
   | 'dialog show savedialog'
