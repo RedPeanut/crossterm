@@ -1308,20 +1308,26 @@ body { height: 100%; overflow: hidden; }
   padding: 3px;
   cursor: pointer;
   color: var(--ct-icon-foreground);
-  transition: opacity 80ms ease-out, color 80ms ease-out;
+  /* 뒤의 터미널 글자가 비치지 않게 불투명하게 칠한다 */
+  background-color: var(--ct-terminal-background);
 
   font-size: 20px;
   border: 1px solid var(--ct-broadcastToggle-border);
   border-radius: 8px;
   display: none;
+}
+
+/* 꺼져 있을 때는 아이콘만 흐리게 한다. 요소에 opacity 를 주면 배경까지 비친다 */
+.contents .term .broadcast-toggle::before {
   opacity: 0.55;
+  transition: opacity 80ms ease-out;
 }
 
 .contents .term.broadcasting .broadcast-toggle {
   display: block;
 }
 
-.contents .term.broadcasting .broadcast-toggle.on {
+.contents .term.broadcasting .broadcast-toggle.on::before {
   opacity: 1;
 }
 
