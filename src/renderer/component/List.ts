@@ -58,10 +58,30 @@ export class ListDragAndDrop implements IDisposable {
     this.list = list;
   }
 
-  onDragStart() {}
-  onDragEnd() {}
+  /** 이 목록에서 끌고 있는 항목들의 디스크 경로. 목록 밖에서 끌어온 것이면 undefined */
+  draggedPaths: string[] | undefined;
+
+  /** 끌기 시작한 노드가 선택돼 있으면 선택된 항목 전부, 아니면 그 노드만 끈다. 끄는 노드들을 돌려준다 */
+  onDragStart(node: Node): Node[] {
+    const nodes = this.list.state.selectedIds.includes(node.shortenedId)
+      ? this.list.getSelectedNodes()
+      : [node];
+    this.draggedPaths = nodes.filter(v => v.data?.path).map(getNodePath);
+    return nodes;
+  }
+
+  onDragEnd() {
+    this.draggedPaths = undefined;
+    this.clearAutoExpand();
+  }
+
   onDragEnter() {}
   onDragLeave() {}
+
+  /** 이 목록의 항목을 끌고 있는지 */
+  get isDraggingItems(): boolean {
+    return !!this.draggedPaths && this.draggedPaths.length > 0;
+  }
 
   onDragOver(targetNode: Node) {
     // let timer;
@@ -84,18 +104,23 @@ export class ListDragAndDrop implements IDisposable {
     }
   }
 
-  onDrop() {}
+  /** 끌던 항목들을 targetNode 폴더로 옮긴다. targetNode 가 없으면 최상위 세션 폴더로 */
+  async onDrop(targetNode: Node | undefined): Promise<void> {
+    const paths = this.draggedPaths;
+    this.onDragEnd();
+    if (!paths || paths.length === 0) return;
 
-  dispose() {
-    if (this.timer) { clearTimeout(this.timer); this.timer = null; };
+    const targetDir = targetNode?.data?.path ? getNodePath(targetNode) : renderer.sessionsDir;
+    await this.list.moveTo(paths, targetDir);
   }
 
-  getDragElements(data: ListItemElem) {
-    const selection = this.list.state.selectedIds.map((v, i) =>
-      this.list.state.items.find(_v => _v.id.startsWith(v))
-    );
-    const elements = selection.indexOf(data) > -1 ? selection : [data];
-    return elements;
+  clearAutoExpand() {
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; };
+    this.autoExpandNode = undefined;
+  }
+
+  dispose() {
+    this.clearAutoExpand();
   }
 }
 
@@ -429,6 +454,19 @@ export class List extends Disposable {
       popup(items);
     }));
 
+    // 빈 영역(마지막 blank 줄 포함)에 놓으면 최상위로 옮긴다. 항목 위의 drag 이벤트는 Node 에서 처리하고 여기로 올라오지 않는다
+    this._register(_addEventListener(listEl, 'dragover', (e: DragEvent) => {
+      if (!this.dnd.isDraggingItems) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      this.dnd.onDragOver(undefined);
+    }));
+    this._register(_addEventListener(listEl, 'drop', (e: DragEvent) => {
+      if (!this.dnd.isDraggingItems) return;
+      e.preventDefault();
+      this.dnd.onDrop(undefined);
+    }));
+
     const tree = this.tree = $('.tree');
     this.renderNodes();
 
@@ -661,29 +699,54 @@ export class List extends Disposable {
   async paste(targetDir: string): Promise<void> {
     if (!this.clipboard) return;
     const { paths, isCut } = this.clipboard;
-    const pasted: string[] = [];
 
+    if (isCut) {
+      // 잘라낸 항목은 한 번만 붙여넣을 수 있다 (VS Code 와 동일)
+      this.clipboard = undefined;
+      return this.moveTo(paths, targetDir);
+    }
+
+    const pasted: string[] = [];
     try {
       for (const source of paths) {
-        const name = basename(source);
-        if (isCut) {
-          const target = joinPath(targetDir, name);
-          if (target !== source) await fileService.move(source, target);
-          pasted.push(target);
-        } else {
-          const target = await findCopyPath(targetDir, name);
-          await fileService.copy(source, target);
-          pasted.push(target);
-        }
+        const target = await findCopyPath(targetDir, basename(source));
+        await fileService.copy(source, target);
+        pasted.push(target);
       }
-      // 잘라낸 항목은 한 번만 붙여넣을 수 있다 (VS Code 와 동일)
-      if (isCut) this.clipboard = undefined;
     } catch (error) {
       showError((error as Error).message);
     }
 
     this.expandDir(targetDir);
     await this.refresh(pasted);
+  }
+
+  /**
+   * sources 를 targetDir 폴더 안으로 옮기고 옮긴 항목들을 선택한다 (잘라내기 붙여넣기, 끌어다 놓기).
+   * 이미 그 폴더에 있는 항목과 자기 자신/하위 폴더로 옮기려는 폴더는 건너뛴다.
+   * 같은 이름이 이미 있으면 main 의 move 가 실패하므로 그 항목만 오류로 알리고 나머지는 계속 옮긴다.
+   */
+  async moveTo(sources: string[], targetDir: string): Promise<void> {
+    const moved: string[] = [];
+    const errors: string[] = [];
+
+    for (const source of sources) {
+      const target = joinPath(targetDir, basename(source));
+      if (target === source || isEqualOrParent(targetDir, source)) continue;
+
+      try {
+        await fileService.move(source, target);
+        moved.push(target);
+      } catch (error) {
+        errors.push((error as Error).message);
+      }
+    }
+
+    if (errors.length > 0) showError(errors.join('\n'));
+    if (moved.length === 0) return;
+
+    this.expandDir(targetDir);
+    await this.refresh(moved);
   }
 
   /** 선택된 항목들을 확인 후 휴지통으로 보낸다 */
@@ -1170,6 +1233,12 @@ function basename(path: string): string {
   return path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
 }
 
+/** path 가 parent 와 같거나 parent 폴더 안에 있는지 */
+function isEqualOrParent(path: string, parent: string): boolean {
+  // joinPath(parent, '') 는 끝에 구분자가 붙은 parent 다
+  return path === parent || path.startsWith(joinPath(parent, ''));
+}
+
 /** 노드가 가리키는 파일/폴더의 전체 경로 (data.path 는 상위 폴더 경로다) */
 function getNodePath(node: Node): string {
   return joinPath(node.data.path, node.data.name);
@@ -1305,10 +1374,11 @@ export class Node extends Disposable implements Children<Node> {
       e.dataTransfer.setData('text/plain', uri);
       e.dataTransfer.effectAllowed = 'copyMove';
 
+      const elements = this.dnd.onDragStart(this);
+
       if (e.dataTransfer.setDragImage) {
         const dragImage = $('.drag-image');
 
-        const elements = this.dnd.getDragElements(data);
         if (elements.length > 1)
           label = String(elements.length);
         else
@@ -1335,6 +1405,8 @@ export class Node extends Disposable implements Children<Node> {
     this._register(_addEventListener(node, 'dragend', (e: DragEvent) => {
       console.log('dragend event is called...');
       node.classList.remove('dragging');
+      // 목록 밖에 놓거나 취소한 경우에도 끌던 상태를 지운다
+      this.dnd.onDragEnd();
     }));
     this._register(_addEventListener(node, 'dragenter', (e: DragEvent) => {
       console.log('dragenter event is called...');
@@ -1349,7 +1421,13 @@ export class Node extends Disposable implements Children<Node> {
     }));
     this._register(_addEventListener(node, 'dragover', (e: DragEvent) => {
       console.log('dragover event is called...');
+      // 목록 빈 영역의 dragover 로 올라가지 않게 한다
+      e.stopPropagation();
+
+      // 이 목록의 항목을 끌 때만 놓을 수 있다
+      if (!this.dnd.isDraggingItems) return;
       e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
 
       // find target node (first folder node, null if not exist)
       let findNode: Node = this, targetNode: Node = null;
@@ -1361,6 +1439,9 @@ export class Node extends Disposable implements Children<Node> {
       if (findNode) {
         this.targetNode = targetNode = findNode;
         this.targetNode.wrapper.classList.add('drop-target');
+      } else if (this.targetNode) {
+        this.targetNode.wrapper.classList.remove('drop-target');
+        this.targetNode = undefined;
       }
 
       this.dnd.onDragOver(targetNode);
@@ -1368,14 +1449,21 @@ export class Node extends Disposable implements Children<Node> {
 
     this._register(_addEventListener(node, 'drop', (e: DragEvent) => {
       console.log('drop event is called...');
+      // 목록 빈 영역의 drop 으로 올라가 두 번 옮기지 않게 한다
+      e.stopPropagation();
+      if (!this.dnd.isDraggingItems) return;
       e.preventDefault();
 
       node.classList.remove('dragging');
 
+      // 폴더 조상이 없는 최상위 항목 위에 놓으면 targetNode 가 없어 최상위로 옮긴다
+      const targetNode = this.targetNode;
       if (this.targetNode) {
         this.targetNode.wrapper.classList.remove('drop-target');
         this.targetNode = undefined;
       }
+
+      this.dnd.onDrop(targetNode);
     }));
 
     const content = $('.content');
