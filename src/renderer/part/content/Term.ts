@@ -204,7 +204,11 @@ export class Term extends Disposable implements TabContent {
         const uid = args[1] as string;
         if (uid !== this.uid) return;
         this.setConnStatus('closed');
-        this.xterm.write('Connection Closed.\r\n');
+        // 앞서 받은 출력을 다 그린 뒤, 커서가 줄 중간이면(예: 'exit' 뒤) 줄을 바꾸고 찍는다.
+        this.xterm.write('', () => {
+          const newline = this.xterm.buffer.active.cursorX > 0 ? '\r\n' : '';
+          this.xterm.write(`${newline}Connection Closed.\r\n`);
+        });
       };
 
       // this.offConnected = window.ipc.on('terminal connected', this.onConnected);

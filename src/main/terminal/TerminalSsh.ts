@@ -128,6 +128,15 @@ export class TerminalSsh extends TerminalBase {
         }
       );
     });
+    // exit 등으로 서버가 끊거나 conn.end()로 끊으면 알린다.
+    // 연결 전에 실패한 경우는 'error'로 이미 알렸으므로 'Connection Closed'를 또 보내지 않는다.
+    conn.once('close', () => {
+      if (connected) {
+        // 남은 출력을 먼저 보내야 'Connection Closed.' 가 그 뒤에 찍힌다.
+        this.batcher?.flushPending();
+        this.emit('close');
+      }
+    });
     conn.on('error', (error: Error & ClientErrorExtensions) => {
       /* console.log('error =', error);
       if (error.message.includes('All configured authentication methods failed')) {

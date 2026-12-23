@@ -48,6 +48,13 @@ export default class DataBatcher extends EventEmitter {
     }
   }
 
+  /** 모아 둔 데이터가 있으면 기다리지 않고 바로 보낸다. 연결이 끊길 때 마지막 출력이 늦게 가지 않게 한다 */
+  flushPending() {
+    if (!this.timeout) return;
+    clearTimeout(this.timeout);
+    this.flush();
+  }
+
   flush() {
     // Reset before emitting to allow for potential reentrancy
     const data = this.data;
