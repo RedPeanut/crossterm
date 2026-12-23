@@ -181,7 +181,8 @@ class MainWindow extends Disposable {
 
     ipcMain.on('terminal resize', (event, args: any[]) => {
       const { uid, cols, rows } = args[0] !== null && args[0] !== undefined ? args[0] : { uid: undefined, cols: undefined, rows: undefined};
-      terminals.get(uid).resize(cols, rows);
+      // 연결이 끊긴 터미널은 목록에서 빠지지만 탭은 남아 있어 resize 가 올 수 있다
+      terminals.get(uid)?.resize(cols, rows);
     });
 
     ipcMain.on('terminal close', (event, args: any[]) => {
