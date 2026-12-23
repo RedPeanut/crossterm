@@ -1,5 +1,6 @@
 import { AuthenticationType, Client, ClientChannel, ClientErrorExtensions, AnyAuthMethod, KeyboardInteractiveCallback, NegotiatedAlgorithms, Prompt } from 'ssh2';
 import { EventEmitter } from 'events';
+import { Socket, connect as netConnect } from 'net';
 import DataBatcher from './DataBatcher';
 import { resolveUtf8Lang, TerminalBase, TerminalBaseOptions } from './TerminalBase';
 // import { TerminalOptions } from 'main/Types';
@@ -8,6 +9,12 @@ interface TerminalSshOptions extends TerminalBaseOptions {}
 
 /** 비밀번호 입력 시 글자 대신 보여줄 문자. */
 const PASSWORD_MASK = '●';
+
+/**
+ * TCP 연결을 기다리는 최대 시간(ms). 방화벽이 패킷을 버리면 응답이 없으므로
+ * ssh2의 readyTimeout(연결 + 핸드셰이크, 기본 20초)까지 기다리지 않고 먼저 실패시킨다.
+ */
+const CONNECT_TIMEOUT = 5000;
 
 /** 비밀번호를 다시 물어볼 최대 횟수(OpenSSH 기본값과 같다). */
 const MAX_PASSWORD_PROMPTS = 3;
@@ -57,6 +64,8 @@ export class TerminalSsh extends TerminalBase {
   // options: TerminalSshOptions;
   batcher: DataBatcher | null = null;
   conn?: Client;
+  /** TCP 연결 중인 소켓. 연결되면 ssh2에 넘긴다. */
+  socket?: Socket;
   stream?: ClientChannel;
   /** 사용자 이름/비밀번호를 입력받는 중이면 설정된다. 이때 입력은 SSH가 아니라 여기로 간다. */
   linePrompt?: LinePrompt;
@@ -166,9 +175,22 @@ export class TerminalSsh extends TerminalBase {
     }
     this.username = username;
 
+    let sock: Socket;
+    try {
+      sock = await this.openSocket(url.host, url.port);
+    } catch (error) {
+      if (this.conn === conn) {
+        this.emit('error', error);
+      }
+      return;
+    }
+    if (this.conn !== conn) {
+      sock.destroy();
+      return; // 연결하는 사이 탭이 닫혔다.
+    }
+
     conn.connect({
-      host: url.host,
-      port: url.port,
+      sock,
       username,
       tryKeyboard: true,
       authHandler: (authsLeft, partialSuccess, next) => void this.nextAuth(authsLeft, next as AuthNext),
@@ -220,6 +242,43 @@ export class TerminalSsh extends TerminalBase {
       this.writeLocal('Check the username and password.\r\n');
     } */
     next(false);
+  }
+
+  /**
+   * host:port 로 TCP 연결한다. CONNECT_TIMEOUT 안에 연결되지 않으면 실패한다.
+   * 연결 거부(ECONNREFUSED)처럼 바로 오는 오류는 그대로 돌려준다.
+   */
+  openSocket(host: string, port: number): Promise<Socket> {
+    return new Promise((resolve, reject) => {
+      const sock = this.socket = netConnect({ host, port });
+      const timer = setTimeout(() => {
+        settle();
+        sock.destroy();
+        reject(new Error(`Connection timed out: no response from ${host}:${port} within ${CONNECT_TIMEOUT / 1000} seconds`));
+      }, CONNECT_TIMEOUT);
+      const settle = () => {
+        clearTimeout(timer);
+        sock.removeListener('connect', onConnect);
+        sock.removeListener('error', onError);
+        sock.removeListener('close', onClose);
+        if (this.socket === sock) {
+          this.socket = undefined;
+        }
+      };
+      const onConnect = () => {
+        settle();
+        resolve(sock);
+      };
+      const onError = (error: Error) => {
+        settle();
+        reject(error);
+      };
+      // 탭을 닫아 destroy()가 소켓을 없애면 'error' 없이 닫히므로 여기서 끝낸다.
+      const onClose = () => onError(new Error('Connection cancelled'));
+      sock.once('connect', onConnect);
+      sock.once('error', onError);
+      sock.once('close', onClose);
+    });
   }
 
   /** keyboard-interactive 인증에서 서버가 보낸 질문들을 차례로 묻는다. */
@@ -296,6 +355,8 @@ export class TerminalSsh extends TerminalBase {
 
   async destroy(): Promise<void> {
     this.finishPrompt(undefined);
+    this.socket?.destroy();
+    this.socket = undefined;
     this.stream?.end();
     delete this.stream;
     this.conn?.end();
