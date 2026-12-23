@@ -401,7 +401,12 @@ class MainWindow extends Disposable {
 
       // 4. 할 일이 끝났으므로 플래그를 true로 바꾸고 앱을 진짜 종료합니다.
       isReadyToQuit = true;
-      app.quit();
+      if (installUpdateOnQuit) {
+        // 렌더러 정리가 끝난 뒤에 설치를 시작한다. (조용히 설치하고 다시 실행)
+        autoUpdater.quitAndInstall(true, true);
+      } else {
+        app.quit();
+      }
     });
   }
 
@@ -439,18 +444,31 @@ class MainWindow extends Disposable {
     const exportService = new ExportService(environmentService, fileService, storageService, appService, app.getVersion());
     const importService = new ImportService(environmentService, fileService, appService, () => configurationService.reload());
 
-    // 다운로드/설치는 하지 않고 버전 확인에만 쓴다. (UpdateService 참고)
+    // 확인은 자동, 내려받기는 사용자가 팝업에서 설치를 고를 때만 한다. (UpdateService 참고)
+    // mac 은 서명이 없어 자동 설치가 불가능하므로 릴리스 페이지를 연다.
+    const autoInstall = process.platform === 'win32' || process.platform === 'linux';
     log.transports.file.level = 'info';
     autoUpdater.logger = log;
     autoUpdater.autoDownload = false;
-    autoUpdater.autoInstallOnAppQuit = false;
+    // 내려받은 뒤 "다음 종료 시 설치"를 고르면 종료할 때 설치된다.
+    autoUpdater.autoInstallOnAppQuit = autoInstall;
     autoUpdater.forceDevUpdateConfig = !app.isPackaged;
+    // 내려받는 동안 작업 표시줄/Dock 아이콘에 진행률을 보여준다.
+    autoUpdater.on('download-progress', progress => this.browserWindow?.setProgressBar(progress.percent / 100));
+    autoUpdater.on('update-downloaded', () => this.browserWindow?.setProgressBar(-1));
+    autoUpdater.on('error', () => this.browserWindow?.setProgressBar(-1));
 
     const currentVersion = (!app.isPackaged && process.env.CROSSTERM_UPDATE_CURRENT_VERSION) || app.getVersion();
     const updateService = new UpdateService({
       updater: autoUpdater,
       currentVersion,
       openExternal: url => shell.openExternal(url),
+      autoInstall,
+      quitAndInstall: () => {
+        // 바로 설치하지 않고 평소 종료 흐름(before-quit -> 렌더러 정리)을 거친다. ('app quit ready' 참고)
+        installUpdateOnQuit = true;
+        app.quit();
+      },
       getWindow: () => this.browserWindow ?? undefined,
     }, storageService, configurationService, dialogService);
 
@@ -583,6 +601,8 @@ app.on('window-all-closed', () => {
 });
 
 let isReadyToQuit: boolean = false;
+/** 종료 준비가 끝나면 내려받은 업데이트를 설치한다. (UpdateService.quitAndInstall) */
+let installUpdateOnQuit: boolean = false;
 
 app.on('before-quit', (event) => {
   console.log('before-quit is called ..');

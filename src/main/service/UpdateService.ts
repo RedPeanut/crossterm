@@ -17,12 +17,21 @@ const releasePageUrl = 'https://github.com/RedPeanut/crossterm/releases/tag/v{0}
  */
 export interface Updater {
   checkForUpdates(): Promise<{ updateInfo: { version: string } } | null>;
+  /** 마지막으로 확인한 버전을 내려받는다. (autoInstall 일 때만 쓴다) */
+  downloadUpdate(): Promise<unknown>;
 }
 
 export interface UpdateServiceOptions {
   updater: Updater;
   currentVersion: string;
   openExternal: (url: string) => Promise<void>;
+  /**
+   * 앱 안에서 내려받아 설치할지. 거짓이면 릴리스 페이지를 열어 사용자에게 맡긴다.
+   * (mac 은 Developer ID 서명이 없어 자동 설치가 불가능하다)
+   */
+  autoInstall: boolean;
+  /** 앱을 종료하고 내려받은 업데이트를 설치한다. */
+  quitAndInstall: () => void;
   /** 팝업을 띄울 창. 없으면 창 없이 띄운다. */
   getWindow?: () => BrowserWindow | undefined;
 }
@@ -30,12 +39,15 @@ export interface UpdateServiceOptions {
 /**
  * 새 버전을 확인해서 팝업으로 알린다. (Notepad++ 방식)
  *
- * mac 은 Developer ID 서명이 없어 자동 설치가 불가능하므로 모든 플랫폼에서
- * 다운로드/설치는 하지 않고, 릴리스 페이지를 열어 사용자에게 맡긴다.
+ * - autoInstall(Windows, Linux): 팝업에서 설치를 고르면 내려받은 뒤 재시작하여 설치한다.
+ * - 그 외(mac): 릴리스 페이지를 열어 사용자에게 맡긴다.
  */
 export class UpdateService {
 
   private checking = false;
+  private downloading = false;
+  /** 내려받기를 마친 버전. 다시 확인해도 또 받지 않고 바로 설치 팝업을 띄운다. */
+  private downloadedVersion: string | undefined;
 
   constructor(
     private readonly options: UpdateServiceOptions,
@@ -109,6 +121,17 @@ export class UpdateService {
   }
 
   private async showAvailable(version: string): Promise<void> {
+    if (this.options.autoInstall) {
+      if (this.downloadedVersion === version) {
+        await this.promptInstall(version);
+        return;
+      }
+      if (this.downloading) {
+        await this.showMessage('info', localize('update.downloading', 'The update is being downloaded.'));
+        return;
+      }
+    }
+
     const { response, checkboxChecked } = await this.dialogService.showMessageBox({
       type: 'info',
       title: localize('update.title', 'Update Available'),
@@ -118,7 +141,7 @@ export class UpdateService {
         localize('update.newVersion', 'New version: {0}', version),
       ].join('\n'),
       buttons: [
-        localize('update.download', 'Download'),
+        this.options.autoInstall ? localize('update.install', 'Install') : localize('update.download', 'Download'),
         localize('update.later', 'Later'),
       ],
       defaultId: 0,
@@ -130,8 +153,51 @@ export class UpdateService {
     if (checkboxChecked) {
       await this.storageService.set(skippedVersionStorageKey, version);
     }
-    if (response === 0) {
+    if (response !== 0) {
+      return;
+    }
+    if (this.options.autoInstall) {
+      await this.download(version);
+    } else {
       await this.options.openExternal(releasePageUrl.replace('{0}', version));
+    }
+  }
+
+  private async download(version: string): Promise<void> {
+    this.downloading = true;
+    try {
+      await this.options.updater.downloadUpdate();
+      this.downloadedVersion = version;
+    } catch (e) {
+      await this.showMessage('error',
+        localize('update.downloadError', 'Unable to download the update.'),
+        e instanceof Error ? e.message : String(e));
+      return;
+    } finally {
+      this.downloading = false;
+    }
+    await this.promptInstall(version);
+  }
+
+  /**
+   * 지금 재시작해서 설치할지 묻는다. 나중을 고르면 다음에 앱을 종료할 때 설치된다. (autoInstallOnAppQuit)
+   */
+  private async promptInstall(version: string): Promise<void> {
+    const { response } = await this.dialogService.showMessageBox({
+      type: 'info',
+      title: localize('update.title', 'Update Available'),
+      message: localize('update.ready', 'Version {0} has been downloaded.', version),
+      detail: localize('update.readyDetail', 'Restart to install the update. Open terminal sessions will be closed.'),
+      buttons: [
+        localize('update.restart', 'Restart and Install'),
+        localize('update.installOnQuit', 'Install on Next Quit'),
+      ],
+      defaultId: 0,
+      cancelId: 1,
+    }, this.options.getWindow?.());
+
+    if (response === 0) {
+      this.options.quitAndInstall();
     }
   }
 

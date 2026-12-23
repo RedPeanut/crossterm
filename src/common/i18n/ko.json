@@ -175,5 +175,12 @@
   "update.checkTitle": "업데이트 확인",
   "update.latest": "최신 버전을 사용하고 있습니다.",
   "update.error": "업데이트를 확인할 수 없습니다.",
-  "update.ok": "확인"
+  "update.ok": "확인",
+  "update.install": "설치",
+  "update.downloading": "업데이트를 다운로드하고 있습니다.",
+  "update.downloadError": "업데이트를 다운로드할 수 없습니다.",
+  "update.ready": "{0} 버전을 다운로드했습니다.",
+  "update.readyDetail": "다시 시작하면 업데이트가 설치됩니다. 열려 있는 터미널 세션은 종료됩니다.",
+  "update.restart": "다시 시작하여 설치",
+  "update.installOnQuit": "다음 종료 시 설치"
 }
