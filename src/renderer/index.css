@@ -694,6 +694,72 @@ body { height: 100%; overflow: hidden; }
 .sidebar .list input.warning { border: 1px solid var(--ct-inputValidation-warningBorder); }
 .sidebar .list input.error { border: 1px solid var(--ct-inputValidation-errorBorder); }
 
+/* 세션 필터 (ListPane): 위에 입력란, 아래에 목록 */
+.sidebar .pane.list.expanded > .pane-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar .pane.list .filter {
+  flex: none;
+  position: relative;
+  padding: 4px 8px 4px 8px;
+}
+
+.sidebar .pane.list .filter input.filter-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  padding: 0 24px 0 6px;
+  border: 1px solid var(--ct-input-border);
+  border-radius: 2px;
+  background-color: var(--ct-input-background);
+  color: var(--ct-input-foreground);
+  font: inherit;
+  user-select: text;
+}
+
+.sidebar .pane.list .filter input.filter-input:focus {
+  border-color: var(--ct-focusBorder);
+}
+
+.sidebar .pane.list .filter .filter-clear {
+  display: none;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.sidebar .pane.list .filter .filter-clear:hover { opacity: 1; }
+.sidebar .pane.list .filter.has-value .filter-clear { display: flex; }
+
+.sidebar .pane.list .list-container {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.sidebar .pane.list .filter-empty {
+  display: none;
+  position: absolute;
+  top: 4px; left: 16px; right: 16px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.sidebar .pane.list .filter-empty.visible { display: block; }
+
+.sidebar .list .wrapper.filtered-out { display: none; }
+
+.sidebar .list .node .list-item .title mark {
+  background: none;
+  color: var(--ct-list-highlightForeground);
+  font-weight: bold;
+}
+
 
 /* Session */
 .part.session {

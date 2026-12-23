@@ -60,6 +60,7 @@
   --ct-list-hoverBackground: rgb(42 45 46);
   --ct-list-activeSelectionBackground: rgb(71 85 102);
   --ct-list-dropBackground: rgb(56 59 61);
+  --ct-list-highlightForeground: rgb(42 170 255);
   --ct-tree-indentGuidesStroke: rgb(88 88 88);
 
   /* PaneView (Detail table) */
@@ -204,6 +205,7 @@
   --ct-list-hoverBackground: rgb(242, 242, 242);
   --ct-list-activeSelectionBackground: rgb(228, 230, 241);
   --ct-list-dropBackground: rgb(214, 235, 255);
+  --ct-list-highlightForeground: rgb(0, 102, 191);
   --ct-tree-indentGuidesStroke: rgb(169, 169, 169);
 
   /* PaneView (Detail table) */

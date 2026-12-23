@@ -95,8 +95,28 @@ export class ListPane extends Pane {
   }
 
   renderBody(container: HTMLElement): void {
+    // 위: 필터 입력란, 아래: 목록 (목록의 스크롤바가 필터 위로 올라오지 않게 따로 감싼다)
+    const filterBox = $('.filter');
+    const input = $('input.filter-input') as HTMLInputElement;
+    input.type = 'text';
+    input.spellcheck = false;
+    input.placeholder = localize('listPane.filter', 'Filter Sessions');
+    input.setAttribute('aria-label', input.placeholder);
+    const clear = $('a.codicon.codicon-close.filter-clear');
+    clear.title = localize('listPane.clearFilter', 'Clear Filter');
+    filterBox.appendChild(input);
+    filterBox.appendChild(clear);
+    this.body.appendChild(filterBox);
+
+    const listContainer = $('.list-container');
+    this.body.appendChild(listContainer);
+
+    const empty = $('.filter-empty');
+    empty.textContent = localize('listPane.noResults', 'No matching sessions.');
+    listContainer.appendChild(empty);
+
     // draw list in body
-    const list = this.list = new List(this.body,
+    const list = this.list = new List(listContainer,
       renderer.sessions, // list: ListItemElem[]
       renderer.treeViewState,
       (e: MouseEvent, id: string) => {
@@ -124,7 +144,46 @@ export class ListPane extends Pane {
         this.onSelectionChange?.(items.length === 1 ? items[0] : undefined);
       } // onSelectionChange
     );
+    list.filterInput = input;
+    list.onFilterChange = (hasResults) => {
+      empty.classList.toggle('visible', !hasResults);
+      filterBox.classList.toggle('has-value', input.value.length > 0);
+    };
     list.create();
+
+    this._register(_addEventListener(input, 'input', () => {
+      list.setFilter(input.value);
+      filterBox.classList.toggle('has-value', input.value.length > 0);
+    }));
+
+    this._register(_addEventListener(input, 'keydown', (e: KeyboardEvent) => {
+      // 전역 키바인딩으로 흘러가지 않게 한다
+      e.stopPropagation();
+
+      switch (e.key) {
+        case 'Escape':
+          e.preventDefault();
+          list.clearFilter();
+          break;
+
+        // 아래 화살표는 첫 항목으로, Enter 는 첫 세션으로 이동한다 (한 번 더 Enter 하면 열린다)
+        case 'ArrowDown':
+        case 'Enter': {
+          const nodes = list.getVisibleNodes();
+          const target = e.key === 'Enter' ? nodes.find(v => !v.isDirectory) ?? nodes[0] : nodes[0];
+          if (!target) break;
+          e.preventDefault();
+          list.element.focus();
+          list.focusNode(target);
+          break;
+        }
+      }
+    }));
+
+    this._register(_addEventListener(clear, 'click', () => {
+      list.clearFilter();
+      input.focus();
+    }));
   }
 
 }

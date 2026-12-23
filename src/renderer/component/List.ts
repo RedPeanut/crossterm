@@ -154,6 +154,12 @@ export class List extends Disposable {
   clipboard: { paths: string[], isCut: boolean } | undefined;
   /** scheduleSync 가 걸어 둔 타이머 */
   syncTimer: ReturnType<typeof setTimeout> | undefined;
+  /** 소문자로 바꾼 필터 문자열. 비어 있으면 거르지 않는다 */
+  filterText: string = '';
+  /** ListPane 의 필터 입력란. 목록 맨 위에서 위 화살표를 누르면 이리로 돌아가고, 새 항목을 만들면 비운다 */
+  filterInput: HTMLInputElement | undefined;
+  /** 필터 결과가 바뀔 때 호출된다. 걸러서 남은 항목이 하나라도 있는지 넘긴다 */
+  onFilterChange: ((hasResults: boolean) => void) | undefined;
 
   constructor(container: HTMLElement,
     items: ListItemElem[],
@@ -187,7 +193,8 @@ export class List extends Disposable {
     const shortenedId = id.substring(0, 7);
     // const { selectedIds } = this.state;
 
-    const flattened = utils.flatten(this.nodes);
+    // 필터로 숨긴 항목은 shift 범위 선택에 들어가지 않게 한다
+    const flattened = utils.flatten(this.nodes).filter(v => !v.isFilteredOut);
     // const find = flattened.find((v) => v.id === id);
     let i: number, find: Node = null, findIdx: number;
     for (i = 0; i < flattened.length; i++) {
@@ -302,8 +309,17 @@ export class List extends Disposable {
   _toggleCollapsed(id: string, data: { isCollapsed: boolean }): void {
     // console.log('_onChange() is called..., id =', id);
     this.setScrollVisibility();
-    const flattened = utils.flatten(this.state.items);
-    const findItem = flattened.find((item) => item.id === id);
+    // 필터가 화면에서만 펼친 폴더 안에 있을 수 있으므로 접힌 폴더 안까지 찾는다
+    const find = (items: ListItemElem[]): ListItemElem | undefined => {
+      for (const item of items) {
+        if (item.id === id) return item;
+        const found = item.children && find(item.children);
+        if (found) return found;
+      }
+      return undefined;
+    };
+    const findItem = find(this.state.items);
+    if (!findItem) return;
     findItem.isCollapsed = data.isCollapsed;
     this.saveTreeViewState();
   }
@@ -503,6 +519,66 @@ export class List extends Disposable {
     );
     node.createBlank();
     this.nodes.push(node);
+
+    // 다시 그려도 (디스크 변경, 붙여넣기 등) 필터는 유지한다
+    this.applyFilter();
+  }
+
+  /** 필터를 바꾼다. 이름이나 호스트에 text 가 들어 있는 항목과 그 상위 폴더만 보인다 */
+  setFilter(text: string): void {
+    const filterText = text.trim().toLowerCase();
+    if (filterText === this.filterText) return;
+    this.filterText = filterText;
+    this.applyFilter();
+
+    // 숨겨진 항목은 선택/포커스에서 뺀다 (안 보이는 항목이 잘라내기/삭제되지 않도록)
+    const hidden = new Set(utils.flatten(this.nodes).filter(v => v.isFilteredOut).map(v => v.shortenedId));
+    const selectedIds = this.state.selectedIds.filter(id => !hidden.has(id));
+    if (selectedIds.length !== this.state.selectedIds.length) {
+      this.state = { ...this.state, selectedIds };
+      this.notifySelectionChange();
+    }
+    if (this.focusedId && hidden.has(this.focusedId)) {
+      this.focusedId = undefined;
+    }
+
+    this.setScrollTop(0);
+    this.setScrollVisibility();
+  }
+
+  /** 필터를 비운다. 입력란도 같이 비운다 */
+  clearFilter(): void {
+    if (this.filterInput) this.filterInput.value = '';
+    this.setFilter('');
+  }
+
+  /**
+   * filterText 로 노드들을 숨기거나 보인다. 일치하는 항목이 있는 폴더는 저장된 펼침 상태와 상관없이
+   * 화면에서만 펼치고, 필터를 비우면 저장된 상태로 돌아간다.
+   */
+  applyFilter(): void {
+    const query = this.filterText;
+
+    // 반환값: [이 노드들 중 보이는 것이 있는지, 이 노드들(하위 포함) 중 직접 일치한 것이 있는지]
+    const walk = (nodes: Node[], ancestorMatched: boolean): [boolean, boolean] => {
+      let anyVisible = false, anyMatched = false;
+      for (const node of nodes) {
+        if (!node.data) continue; // 마지막 blank 줄
+
+        const selfMatched = !!query && matchesFilter(node.data, query);
+        // 폴더 이름이 일치하면 그 안의 항목도 모두 보이게 한다 (펼치지는 않는다)
+        const [childVisible, childMatched] = walk(node.children, ancestorMatched || selfMatched);
+        const visible = !query || ancestorMatched || selfMatched || childVisible;
+
+        node.applyFilter(!visible, selfMatched ? query : '', !!query && childMatched);
+        anyVisible ||= visible;
+        anyMatched ||= selfMatched || childMatched;
+      }
+      return [anyVisible, anyMatched];
+    };
+
+    const [anyVisible] = walk(this.nodes, false);
+    this.onFilterChange?.(!query || anyVisible);
   }
 
   /**
@@ -564,7 +640,8 @@ export class List extends Disposable {
   isEditing(): boolean {
     const active = document.activeElement;
     return !!this.tree.querySelector('input.title')
-      || active instanceof HTMLInputElement
+      // 필터 입력란은 목록 내용과 상관없으므로 입력 중에도 다시 읽는다
+      || (active instanceof HTMLInputElement && active !== this.filterInput)
       || active instanceof HTMLSelectElement;
   }
 
@@ -844,7 +921,7 @@ export class List extends Disposable {
    * 선택 해제용으로 맨 끝에 붙는 빈 줄 노드는 제외한다.
    */
   getVisibleNodes(): Node[] {
-    return utils.flatten(this.nodes).filter((node) => !!node.id);
+    return utils.flatten(this.nodes).filter((node) => !!node.id && !node.isFilteredOut);
   }
 
   getFocusedNode(): Node | undefined {
@@ -927,6 +1004,12 @@ export class List extends Disposable {
         break;
 
       case 'ArrowUp':
+        // 맨 위에서 한 번 더 누르면 필터 입력란으로 올라간다
+        if (index === 0 && this.filterInput) {
+          this.filterInput.focus();
+          this.filterInput.select();
+          break;
+        }
         this.focusNode(nodes[Math.max(index-1, 0)]);
         break;
 
@@ -984,6 +1067,9 @@ export class List extends Disposable {
   }
 
   addNode(type: string) {
+    // 새 항목이 필터에 걸려 바로 숨겨지지 않도록 필터를 비운다
+    if (this.filterText) this.clearFilter();
+
     // add node in first folder start with selected or not
 
     const { selectedIds } = this.state;
@@ -1274,6 +1360,12 @@ async function findCopyPath(dir: string, name: string): Promise<string> {
   }
 }
 
+/** 이름이나 (원격 세션의) 호스트에 query(소문자) 가 들어 있는지 */
+function matchesFilter(data: ListItemElem, query: string): boolean {
+  return (data.title ?? '').toLowerCase().includes(query)
+    || (data.url?.host ?? '').toLowerCase().includes(query);
+}
+
 function showError(message: string): void {
   window.ipc.invoke('dialog show messagebox', { type: 'error', message });
 }
@@ -1289,6 +1381,10 @@ export class Node extends Disposable implements Children<Node> {
   children: Node[] = [];
   isCollapsed: boolean = false;
   isRenaming: boolean = false;
+  /** 필터에 걸려 숨겨졌는지 */
+  isFilteredOut: boolean = false;
+  /** 필터 때문에 화면에서만 펼쳤는지. 저장된 펼침 상태(data.isCollapsed)는 그대로다 */
+  isFilterExpanded: boolean = false;
 
   id: string;
   shortenedId: string;
@@ -1619,7 +1715,7 @@ export class Node extends Disposable implements Children<Node> {
     listItem.appendChild(span);
 
     const titleEl = this.titleEl = $('span.title');
-    titleEl.innerHTML = data.title;
+    titleEl.textContent = data.title;
     listItem.appendChild(titleEl);
 
     body.appendChild(listItem);
@@ -1647,7 +1743,42 @@ export class Node extends Disposable implements Children<Node> {
     else
       this.wrapper.classList.remove('collapsed');
 
+    this.isFilterExpanded = false;
     this.toggleCollapsed(this.id, { isCollapsed: isCollapsed });
+  }
+
+  /**
+   * 필터 결과를 반영한다. hidden 이면 숨기고, highlight 가 있으면 제목에서 그 부분을 강조하고,
+   * expand 면 화면에서만 펼친다. expand 가 아니면 필터로 펼쳤던 폴더를 저장된 상태로 되돌린다.
+   */
+  applyFilter(hidden: boolean, highlight: string, expand: boolean): void {
+    this.isFilteredOut = hidden;
+    this.wrapper.classList.toggle('filtered-out', hidden);
+
+    // 이름 편집 중인 제목은 건드리지 않는다 (textContent 를 이전 이름으로 쓴다)
+    if (this.titleEl && !this.isRenaming) {
+      const title = this.titleEl.textContent ?? '';
+      const at = highlight ? title.toLowerCase().indexOf(highlight) : -1;
+      if (at < 0) {
+        this.titleEl.textContent = title;
+      } else {
+        const mark = document.createElement('mark');
+        mark.textContent = title.substring(at, at + highlight.length);
+        this.titleEl.replaceChildren(title.substring(0, at), mark, title.substring(at + highlight.length));
+      }
+    }
+
+    if (!this.isDirectory) return;
+
+    if (expand && this.isCollapsed) {
+      this.isCollapsed = false;
+      this.isFilterExpanded = true;
+      this.wrapper.classList.remove('collapsed');
+    } else if (!expand && this.isFilterExpanded) {
+      this.isCollapsed = this.data?.isCollapsed ?? true;
+      this.isFilterExpanded = false;
+      this.wrapper.classList.toggle('collapsed', this.isCollapsed);
+    }
   }
 
   /** 같은 폴더에 있는 다른 노드들 (마지막 blank 노드 제외) */
@@ -1719,6 +1850,9 @@ export class Node extends Disposable implements Children<Node> {
 
       this.applyRename(oldName, newName);
       finish();
+
+      // 바뀐 이름으로 필터를 다시 적용한다 (편집이 끝나야 제목 강조를 다시 그린다)
+      if (this.dnd.list.filterText) this.dnd.list.applyFilter();
     };
 
     store.add(_addEventListener(input, 'keydown', (e: KeyboardEvent) => {
