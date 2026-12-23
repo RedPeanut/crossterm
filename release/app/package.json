@@ -1,6 +1,6 @@
 {
   "name": "crossterm",
-  "version": "0.6.26",
+  "version": "0.9.26",
   "main": "./dist/main/main.js",
   "scripts": {
     "rebuild": "node -r ts-node/register ../../.erb/scripts/electron-rebuild.js",
