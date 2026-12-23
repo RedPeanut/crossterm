@@ -124,20 +124,7 @@ export class Term extends Disposable implements TabContent {
 
     if (terminals[this.uid]) return;
 
-    let retVal = window.ipc.send('terminal new', {
-      ...this.item,
-      uid: this.uid,
-
-      // remove object when pass ipc
-      view: null,
-      connStatus: null,
-      onConnStatusChange: null,
-
-      // type: 'local',
-      // size: { col: 80, row: 24 },
-      // url: { protocol: '', user: '', resource: '', port: '' }
-    });
-    // console.log('retVal =', retVal);
+    window.ipc.send('terminal new', this.terminalArgs());
 
     // 상태바는 SessionPart보다 늦게 생성되므로 여기(터미널 생성 시점)에서 가져온다.
     this.statusbarPartService = getService(statusbarPartServiceId);
@@ -177,7 +164,7 @@ export class Term extends Disposable implements TabContent {
       }
     }));
     if (this.item.type === 'remote')
-      this.xterm.write(`Connecting to ${this.item.url.host}:${this.item.url.port}...\r\n`);
+      this.writeConnecting();
 
     terminals[this.uid] = this;
 
@@ -204,11 +191,7 @@ export class Term extends Disposable implements TabContent {
         const uid = args[1] as string;
         if (uid !== this.uid) return;
         this.setConnStatus('closed');
-        // 앞서 받은 출력을 다 그린 뒤, 커서가 줄 중간이면(예: 'exit' 뒤) 줄을 바꾸고 찍는다.
-        this.xterm.write('', () => {
-          const newline = this.xterm.buffer.active.cursorX > 0 ? '\r\n' : '';
-          this.xterm.write(`${newline}Connection Closed.\r\n`);
-        });
+        this.writeLine('Connection Closed.');
       };
 
       // this.offConnected = window.ipc.on('terminal connected', this.onConnected);
@@ -222,6 +205,45 @@ export class Term extends Disposable implements TabContent {
 
   onKey(e: { key: string; domEvent: KeyboardEvent }) {
     const printable: boolean = !e.domEvent.altKey && !e.domEvent.ctrlKey && !e.domEvent.metaKey;
+  }
+
+  /** main 에 넘길 터미널 정보. 함수/DOM 처럼 IPC 로 넘길 수 없는 값은 뺀다 */
+  terminalArgs() {
+    return {
+      ...this.item,
+      uid: this.uid,
+
+      // remove object when pass ipc
+      view: null,
+      connStatus: null,
+      onConnStatusChange: null,
+    };
+  }
+
+  writeConnecting(): void {
+    this.writeLine(`Connecting to ${this.item.url.host}:${this.item.url.port}...`);
+  }
+
+  /** 앞서 받은 출력을 다 그린 뒤, 커서가 줄 중간이면(예: 'exit' 뒤) 줄을 바꾸고 한 줄을 찍는다. */
+  writeLine(text: string): void {
+    this.xterm?.write('', () => {
+      const newline = this.xterm && this.xterm.buffer.active.cursorX > 0 ? '\r\n' : '';
+      this.xterm?.write(`${newline}${text}\r\n`);
+    });
+  }
+
+  /**
+   * 같은 탭에서 원격 연결을 새로 맺는다. 연결 중이거나 연결돼 있으면 main 이 먼저 끊는다.
+   * 화면 내용은 지우지 않고 그 아래에 이어서 출력한다.
+   */
+  reconnect(): void {
+    if (this.item.type !== 'remote' || !this.xterm || this.disposed) return;
+
+    this.setConnStatus('connecting');
+    this.writeConnecting();
+    window.ipc.send('terminal reconnect', this.terminalArgs());
+    // 크기가 그대로면 onResize 가 오지 않으므로 새 연결에 현재 크기를 알려 준다
+    window.ipc.send('terminal resize', { uid: this.uid, cols: this.xterm.cols, rows: this.xterm.rows });
   }
 
   /** 키보드 입력이 바로 이 터미널로 가도록 포커스를 준다. */

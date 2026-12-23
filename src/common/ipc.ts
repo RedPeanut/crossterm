@@ -5,6 +5,7 @@ export type MainEvents =
   | 'terminal write'
   | 'terminal resize'
   | 'terminal close'
+  | 'terminal reconnect'
 
   // menu
   // | 'menu get'

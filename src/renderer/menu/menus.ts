@@ -16,7 +16,7 @@ import { activeGroupHasMultipleTabsContextKeyName } from '../key/contextKeys';
  * main의 `Menubar.ts`에 있던 메뉴 구조를 옮긴 것. 커맨드 핸들러와 단축키는 `key/keybindings.ts`에 있고
  * 여기서는 "어느 메뉴에 어떤 커맨드를 놓을지"만 선언한다.
  *
- * Note. 아직 커맨드가 없는 항목(Reconnect, Reconnect All, Preferences)은 넣지 않았다.
+ * Note. 아직 커맨드가 없는 항목(Preferences)은 넣지 않았다.
  *       커맨드를 등록한 뒤 여기에 한 줄 추가하면 UI/네이티브 메뉴 양쪽에 같이 나타난다.
  * Note. mac의 application 메뉴(About, Hide, Quit 등 role 항목)는 main에 그대로 둔다.
  */

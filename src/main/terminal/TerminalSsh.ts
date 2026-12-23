@@ -67,6 +67,8 @@ export class TerminalSsh extends TerminalBase {
   /** TCP 연결 중인 소켓. 연결되면 ssh2에 넘긴다. */
   socket?: Socket;
   stream?: ClientChannel;
+  /** 마지막으로 받은 터미널 크기. 셸이 열리기 전에 온 resize 를 셸을 열 때 적용한다. */
+  size?: { cols: number, rows: number };
   /** 사용자 이름/비밀번호를 입력받는 중이면 설정된다. 이때 입력은 SSH가 아니라 여기로 간다. */
   linePrompt?: LinePrompt;
   username = '';
@@ -113,7 +115,7 @@ export class TerminalSsh extends TerminalBase {
       // open shell channel
       // ssh 클라이언트(SendEnv LANG)처럼 LANG을 보낸다. 서버가 AcceptEnv로 허용하지 않으면 무시된다.
       conn.shell(
-        { term: 'xterm-256color' },
+        { term: 'xterm-256color', ...this.size },
         { env: { LANG: resolveUtf8Lang() } },
         (err, stream) => {
           if (err) throw err;
@@ -391,6 +393,7 @@ export class TerminalSsh extends TerminalBase {
   } //*/
 
   resize(cols: number, rows: number): void {
+    this.size = { cols, rows };
     try {
       this.stream?.setWindow(rows, cols, 0, 0);
     } catch (e) {

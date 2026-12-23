@@ -141,33 +141,49 @@ class MainWindow extends Disposable {
 
     const terminals = new Map<string, TerminalBase>();
 
-    ipcMain.on('terminal new', (event, args: any[]) => {
-      console.log('[main.ts/new] args =', args);
-      const arg: TerminalBaseOptions = args[0] as TerminalBaseOptions;
+    /**
+     * 터미널을 만들어 시작한다. 다시 연결하면 같은 uid 로 새 터미널을 만들므로,
+     * 이미 바뀐(닫힌) 터미널이 늦게 보내는 이벤트는 무시한다. 안 그러면 새 터미널을 목록에서 지우거나
+     * 'Connection Closed.' 를 새 연결 화면에 찍는다.
+     */
+    const startTerminal = (arg: TerminalBaseOptions) => {
       const { uid, type } = arg;
+      const terminal: TerminalBase = type === 'remote' ? new TerminalSsh(arg) : new TerminalLocal(arg);
+      const isCurrent = () => terminals.get(uid) === terminal;
 
-      let terminal: TerminalBase;
       if (type === 'remote') {
-        terminal = new TerminalSsh(arg);
         terminal.on('connected', () => {
-          this.browserWindow?.webContents.send('terminal connected', uid);
+          if (isCurrent()) this.browserWindow?.webContents.send('terminal connected', uid);
         });
         terminal.on('error', (message: string) => {
-          this.browserWindow?.webContents.send('terminal error', uid, message);
+          if (isCurrent()) this.browserWindow?.webContents.send('terminal error', uid, message);
         });
-      } else { // (arg.type === 'local')
-        terminal = new TerminalLocal(arg);
       }
       terminal.on('data', (data: string) => {
         // console.log('data event is called..., data =', data);
-        this.browserWindow?.webContents.send('terminal data', data);
+        if (isCurrent()) this.browserWindow?.webContents.send('terminal data', data);
       });
       terminal.on('close', () => {
+        if (!isCurrent()) return;
         this.browserWindow?.webContents.send('terminal closed', uid);
         terminals.delete(uid);
       });
+      terminals.set(uid, terminal);
       terminal.start();
-      terminals.set(arg.uid, terminal);
+    };
+
+    ipcMain.on('terminal new', (event, args: any[]) => {
+      console.log('[main.ts/new] args =', args);
+      startTerminal(args[0] as TerminalBaseOptions);
+    });
+
+    // 같은 uid(같은 탭)로 연결을 새로 맺는다. 연결 중이거나 연결돼 있으면 먼저 끊는다.
+    ipcMain.on('terminal reconnect', (event, args: any[]) => {
+      const arg = args[0] as TerminalBaseOptions;
+      const old = terminals.get(arg.uid);
+      terminals.delete(arg.uid);
+      void old?.destroy();
+      startTerminal(arg);
     });
 
     ipcMain.on('terminal write', (event, args: any[]) => {

@@ -1,6 +1,6 @@
 import {
   appSettingsCmdId, appShortcutsCmdId, appCheckForUpdatesCmdId,
-  fileImportCmdId, fileExportCmdId,
+  fileReconnCmdId, fileReconnAllCmdId, fileImportCmdId, fileExportCmdId,
   editCopyCmdId, editPasteCmdId,
   listCutCmdId, listCopyCmdId, listPasteCmdId, listDeleteCmdId,
   tabAlignVerticalCmdId, tabAlignHorizontalCmdId, tabAlignTilesCmdId,
@@ -89,6 +89,38 @@ function alignTabs(build: (groups: Group[]) => SplitItem): void {
   bodyLayoutService.layout(0, 0); // not use param
   requestAnimationFrame(() => requestAnimationFrame(() => sessionPartService.fit()));
 }
+
+/**
+ * 다시 연결(Reconnect / Reconnect All) contribution.
+ *
+ *   Reconnect    : active 탭의 원격 연결을 새로 맺는다. 연결돼 있어도 끊고 다시 연결한다.
+ *   Reconnect All: 끊긴(오류, 닫힘) 원격 터미널만 다시 연결한다. 쓰고 있는 연결은 건드리지 않는다.
+ * 로컬 터미널은 대상이 아니다.
+ */
+
+keybindingsRegistry.registerCommandAndKeybindingRule({
+  id: fileReconnCmdId,
+  title: () => localize('menubar.reconnect', 'Reconnect'),
+  weight: KeybindingWeight.Core,
+  handler: () => {
+    const term = findActiveItem(wrapper.tree, 0, [])?.item.view;
+    if (!(term instanceof Term)) return;
+    term.reconnect();
+    term.focus();
+  },
+});
+
+keybindingsRegistry.registerCommandAndKeybindingRule({
+  id: fileReconnAllCmdId,
+  title: () => localize('menubar.reconnectAll', 'Reconnect All'),
+  weight: KeybindingWeight.Core,
+  handler: () => {
+    for (const term of Object.values(terminals) as Term[]) {
+      const status = term.item.connStatus;
+      if (status === 'error' || status === 'closed') term.reconnect();
+    }
+  },
+});
 
 /**
  * 입력 브로드캐스트 contribution.
