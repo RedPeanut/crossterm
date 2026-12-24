@@ -7,12 +7,12 @@ import { GroupView } from './view/GroupView';
 import { OrientationView } from './view/OrientationView';
 import { bodyLayoutServiceId, contextKeyServiceId, getService, Service, sessionPartServiceId, setService } from '../Service';
 import type { ContextKeyService } from '../service/ContextKeyService';
-import { activeGroupHasMultipleTabsContextKeyName } from '../key/contextKeys';
+import { hasMultipleTabsContextKeyName } from '../key/contextKeys';
 import type { BodyLayoutService } from '../layout/BodyLayout';
 // import { RenderTerminalItem } from '../../common/Types';
 import { RenderTerminalItem } from '../Types';
 import { wrapper } from '../globals';
-import { findActiveItem, findItemById } from '../utils';
+import { collectAllItems, findActiveItem, findItemById } from '../utils';
 import { result } from 'lodash';
 import { Term } from './content/Term';
 
@@ -116,8 +116,7 @@ export class SessionPart extends Part implements SessionPartService {
   /** 메뉴바 활성화 조건(precondition)에 쓰는 탭 관련 context key를 현재 트리 기준으로 갱신한다. */
   updateTabContextKeys(): void {
     const contextKeyService: ContextKeyService = getService(contextKeyServiceId);
-    const find_active = findActiveItem(wrapper.tree, 0, []);
-    contextKeyService.setContext(activeGroupHasMultipleTabsContextKeyName, (find_active?.group.length ?? 0) > 1);
+    contextKeyService.setContext(hasMultipleTabsContextKeyName, collectAllItems(wrapper.tree).length > 1);
   }
 
   createTerminal_r(v: OrientationView): void {

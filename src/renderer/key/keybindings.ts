@@ -136,7 +136,8 @@ keybindingsRegistry.registerCommandAndKeybindingRule({
 /**
  * 탭 닫기(Close Others / Close All) contribution.
  *
- * 대상은 active 탭이 속한 그룹이다. 동작은 탭 우클릭 메뉴와 같다.
+ * 그룹 구분 없이 모든 그룹의 탭이 대상이다. (Close Others는 active 탭만 남긴다)
+ * 동작은 탭 우클릭 메뉴와 같다.
  */
 
 keybindingsRegistry.registerCommandAndKeybindingRule({
@@ -153,10 +154,7 @@ keybindingsRegistry.registerCommandAndKeybindingRule({
   id: tabCloseAllCmdId,
   title: () => localize('command.tabCloseAll', 'Close All Tabs'),
   weight: KeybindingWeight.Core,
-  handler: () => {
-    const active = findActiveItem(wrapper.tree, 0, []);
-    if (active) closeAllTabs(active.item);
-  },
+  handler: () => closeAllTabs(),
 });
 
 keybindingsRegistry.registerCommandAndKeybindingRule({

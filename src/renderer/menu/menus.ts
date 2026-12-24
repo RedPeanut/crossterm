@@ -8,7 +8,7 @@ import {
   tabToggleBroadcastInputCmdId,
 } from '../../common/Types';
 import { MenuId, menuRegistry } from './MenuRegistry';
-import { activeGroupHasMultipleTabsContextKeyName } from '../key/contextKeys';
+import { hasMultipleTabsContextKeyName } from '../key/contextKeys';
 
 /**
  * 메뉴바 contribution.
@@ -52,7 +52,7 @@ menuRegistry.appendMenuItems([
   { id: MenuId.MenubarTabAlignMenu, item: { command: { id: tabAlignHorizontalCmdId, title: localize('menubar.horizontal', 'Horizontal') }, order: 2 } },
   { id: MenuId.MenubarTabAlignMenu, item: { command: { id: tabAlignTilesCmdId, title: localize('menubar.tiles', 'Tiles') }, order: 3 } },
 
-  { id: MenuId.MenubarTabMenu, item: { command: { id: tabCloseOthersCmdId, title: localize('menubar.closeOthers', 'Close Others'), precondition: activeGroupHasMultipleTabsContextKeyName }, group: '2_close', order: 1 } },
+  { id: MenuId.MenubarTabMenu, item: { command: { id: tabCloseOthersCmdId, title: localize('menubar.closeOthers', 'Close Others'), precondition: hasMultipleTabsContextKeyName }, group: '2_close', order: 1 } },
   { id: MenuId.MenubarTabMenu, item: { command: { id: tabCloseAllCmdId, title: localize('menubar.closeAll', 'Close All') }, group: '2_close', order: 2 } },
 
   { id: MenuId.MenubarTabMenu, item: { command: { id: tabToggleBroadcastInputCmdId, title: localize('menubar.toggleBroadcastInput', 'Toggle Broadcast Input') }, group: '3_broadcast', order: 1 } },

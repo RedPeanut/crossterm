@@ -7,7 +7,7 @@ import { bodyLayoutServiceId, getService, sessionPartServiceId } from '../../Ser
 import { Disposable } from '../../../common/base/lifecycle';
 import { BodyLayoutService } from '../../layout/BodyLayout';
 import { wrapper } from '../../globals';
-import { cleanSingleSplitItemOnce, collectSelectedItems, findItemById } from '../../utils';
+import { cleanSingleSplitItemOnce, collectAllItems, collectSelectedItems, findItemById } from '../../utils';
 import { isSplitItem, SplitItem } from '../../Types';
 import { Term } from '../content/Term';
 import { ContextMenuItem } from '../../../common/Types';
@@ -196,12 +196,12 @@ export class Tab extends Disposable {
       const items: ContextMenuItem[] = [
         {
           label: localize('tab.closeOthers', 'Close Others'),
-          enabled: this.tabs.length > 1,
+          enabled: collectAllItems(wrapper.tree).length > 1,
           click: () => closeOtherTabs(this.item)
         },
         {
           label: localize('tab.closeAll', 'Close All'),
-          click: () => closeAllTabs(this.item)
+          click: () => closeAllTabs()
         }
       ];
       popup(items);
@@ -379,12 +379,11 @@ export function closeTab(item: TabItem): void {
     finishClose(undefined);
 }
 
-/** 같은 그룹에서 item만 남기고 나머지를 닫는다. (탭 우클릭 메뉴, Tab > Close Others) */
+/** 모든 그룹에서 item만 남기고 나머지를 닫는다. (탭 우클릭 메뉴, Tab > Close Others) */
 export function closeOtherTabs(item: TabItem): void {
-  const group = findItemById(wrapper.tree, 0, [], item.uid)?.group;
-  if (!group) return;
+  if (!findItemById(wrapper.tree, 0, [], item.uid)) return;
 
-  const others = group.filter(t => t !== item);
+  const others = collectAllItems(wrapper.tree).filter(t => t !== item);
   if (others.length === 0) return;
 
   const hadActive = others.some(t => t.active);
@@ -395,15 +394,13 @@ export function closeOtherTabs(item: TabItem): void {
   finishClose(hadActive ? item : undefined);
 }
 
-/** item이 속한 그룹의 탭을 모두 닫는다. (탭 우클릭 메뉴, Tab > Close All) */
-export function closeAllTabs(item: TabItem): void {
-  const group = findItemById(wrapper.tree, 0, [], item.uid)?.group;
-  if (!group) return;
+/** 모든 그룹의 탭을 모두 닫는다. (탭 우클릭 메뉴, Tab > Close All) */
+export function closeAllTabs(): void {
+  const targets = collectAllItems(wrapper.tree);
+  if (targets.length === 0) return;
 
-  const targets = [...group];
-  const hadActive = targets.some(t => t.active);
   targets.forEach(t => removeItem(t));
 
-  // 그룹째 사라지므로 active였다면 화면에 보이는 첫 아이템(settings/shortcuts 포함)으로 넘긴다.
-  finishClose(hadActive ? collectSelectedItems(wrapper.tree)[0] : undefined);
+  // 남는 탭이 없으므로 active를 넘길 대상도 없다.
+  finishClose(undefined);
 }
