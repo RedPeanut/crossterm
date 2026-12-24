@@ -9,7 +9,11 @@ import { KeybindingService } from '../../service/KeybindingService';
 import { Shortcuts } from './Shortcuts';
 
 // util/dom 이 렌더러 진입점(index.ts)에서 mainWindow 를 가져오는데, 진입점을 그대로 불러오면 앱 부팅 코드가 돈다.
-jest.mock('../../index', () => ({ mainWindow: window }));
+// 열 폭 조절(Sash)이 쓰는 값도 넣어 둔다: 저장된 열 폭(없으면 CSS 기본 폭), 플랫폼.
+jest.mock('../../index', () => ({
+  mainWindow: window,
+  renderer: { layoutState: {}, process: { platform: process.platform } },
+}));
 
 describe('#Shortcuts', function () {
 
@@ -33,6 +37,13 @@ describe('#Shortcuts', function () {
     }
   }
 
+  /** jsdom 에는 ResizeObserver 가 없다. 테스트는 sash 위치와 관계없으므로 아무것도 하지 않는다 */
+  class FakeResizeObserver implements ResizeObserver {
+    observe() { }
+    unobserve() { }
+    disconnect() { }
+  }
+
   beforeAll(function () {
     keybindingsRegistry.registerCommandAndKeybindingRule({
       id: 'test.shortcuts.cmd', weight: KeybindingWeight.Core, primary: 'mod+f1', title: () => 'Shortcuts Test Command',
@@ -46,7 +57,7 @@ describe('#Shortcuts', function () {
     keybindingService = new KeybindingService(new ContextKeyService(), new CommandService());
     setService(keybindingServiceId, keybindingService);
     setService(userKeybindingsServiceId, new FakeUserKeybindingsService());
-    shortcuts = new Shortcuts(document.body, { uid: 'shortcuts', kind: 'shortcuts', selected: true });
+    shortcuts = new Shortcuts(document.body, { uid: 'shortcuts', kind: 'shortcuts', selected: true }, FakeResizeObserver);
     document.body.appendChild(shortcuts.create());
   });
 

@@ -63,11 +63,19 @@ export class Shortcuts extends Disposable implements TabContent {
   private focusAfterRender: string | undefined;
   /** 열 경계 sash 위치/높이를 다시 맞춘다. 검색으로 보이는 행 수가 바뀌면 높이가 달라진다. */
   private layoutColumnSashes: () => void = () => { };
+  private resizeObserverCtor: typeof ResizeObserver;
 
-  constructor(parent: HTMLElement, item: ShortcutsItem) {
+  /**
+   * @param resizeObserverCtor 열 폭 조절 sash 위치를 맞출 때 쓴다. 테스트(jsdom 에는 없다)에서 가짜를 넘긴다.
+   */
+  constructor(parent: HTMLElement,
+    item: ShortcutsItem,
+    resizeObserverCtor: typeof ResizeObserver = ResizeObserver
+  ) {
     super();
     this.parent = parent;
     this.item = item;
+    this.resizeObserverCtor = resizeObserverCtor;
   }
 
   create(): HTMLElement {
@@ -188,7 +196,7 @@ export class Shortcuts extends Disposable implements TabContent {
 
     apply();
     // 창 크기가 바뀌거나, 숨겨져 있던 탭이 보이게 되면(폭 0 -> 실제 폭) sash 위치를 다시 맞춘다.
-    const observer = new ResizeObserver(() => layoutSashes());
+    const observer = new this.resizeObserverCtor(() => layoutSashes());
     observer.observe(table);
     this._register({ dispose: () => observer.disconnect() });
   }
