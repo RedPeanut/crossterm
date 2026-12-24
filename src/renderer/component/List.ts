@@ -160,6 +160,8 @@ export class List extends Disposable {
   filterInput: HTMLInputElement | undefined;
   /** 필터 결과가 바뀔 때 호출된다. 걸러서 남은 항목이 하나라도 있는지 넘긴다 */
   onFilterChange: ((hasResults: boolean) => void) | undefined;
+  /** 세션을 열 때 호출된다. 트리에 보이는 순서대로 넘긴다 */
+  onOpen: ((items: ListItemElem[]) => void) | undefined;
 
   constructor(container: HTMLElement,
     items: ListItemElem[],
@@ -739,6 +741,20 @@ export class List extends Disposable {
     return utils.flatten(this.nodes).filter(v => isSelected(v) && !hasSelectedParent(v));
   }
 
+  /** 선택된 세션들. 폴더는 빼고 트리에 보이는 순서대로 돌려준다 */
+  getSelectedSessions(): ListItemElem[] {
+    const selectedIds = this.state.selectedIds;
+    return utils.flatten(this.nodes)
+      .filter(v => !v.isDirectory && v.data && selectedIds.includes(v.shortenedId))
+      .map(v => v.data);
+  }
+
+  /** 선택된 세션을 모두 연다 */
+  openSelected(): void {
+    const items = this.getSelectedSessions();
+    if (items.length > 0) this.onOpen?.(items);
+  }
+
   cutSelected(): void {
     const paths = this.getSelectedNodes().map(getNodePath);
     if (paths.length > 0) this.clipboard = { paths, isCut: true };
@@ -1048,11 +1064,11 @@ export class List extends Disposable {
 
       case 'Enter':
         if (!focused) break;
-        if (focused.isDirectory) {
+        // 폴더 하나만 선택했으면 펼치거나 접고, 그 밖에는 선택된 세션을 모두 연다 (폴더는 건너뛴다)
+        if (focused.isDirectory && new Set(this.state.selectedIds).size <= 1) {
           focused.setCollapsed(!focused.isCollapsed);
         } else {
-          // 더블클릭과 같은 경로로 열리도록 이벤트를 그대로 흘려보낸다
-          focused.node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+          this.openSelected();
         }
         break;
 
@@ -1587,6 +1603,17 @@ export class Node extends Disposable implements Children<Node> {
       const isDirectory = this.isDirectory;
 
       const groups: ContextMenuItem[][] = [];
+
+      // open: 선택에 세션이 있을 때. 여러 개면 각각 새 탭으로 연다
+      if (list.getSelectedSessions().length > 0) {
+        groups.push([
+          {
+            label: localize('list.open', 'Open'),
+            accelerator: 'Enter',
+            click: () => list.openSelected()
+          }
+        ]);
+      }
 
       // new file n folder: 디렉토리일때
       if (isDirectory) {

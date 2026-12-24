@@ -94,6 +94,21 @@ export class ListPane extends Pane {
     this.header.appendChild(div);
   }
 
+  /** 세션마다 새 터미널 탭을 열고 연결한다. 첫 번째 탭이 선택된다 */
+  openSessions(items: ListItemElem[]): void {
+    const tabs: RenderTerminalItem[] = items.map(item => ({
+      kind: 'terminal',
+      title: item.title,
+
+      type: item.type,
+      url: item.url,
+      uid: uuidv4(),
+    }));
+
+    const bodyLayoutService: BodyLayoutService = getService(bodyLayoutServiceId);
+    bodyLayoutService.openItems(tabs);
+  }
+
   renderBody(container: HTMLElement): void {
     // 위: 필터 입력란, 아래: 목록 (목록의 스크롤바가 필터 위로 올라오지 않게 따로 감싼다)
     const filterBox = $('.filter');
@@ -123,28 +138,15 @@ export class ListPane extends Pane {
 
       }, // onClick
       (e: MouseEvent, id: string) => {
-        // const list = renderer.list;
         const item: ListItemElem | undefined = utils.flatten(renderer.sessions).find((item) => item.id === id);
-
-        const new_one: RenderTerminalItem = {
-          kind: 'terminal',
-          title: item.title,
-          selected: true,
-          active: true,
-
-          type: item.type,
-          url: item.url,
-          uid: uuidv4(),
-        };
-
-        const bodyLayoutService: BodyLayoutService = getService(bodyLayoutServiceId);
-        bodyLayoutService.openItem(new_one);
+        if (item) this.openSessions([item]);
       }, // onDblClick
       (items: ListItemElem[]) => {
         this.onSelectionChange?.(items.length === 1 ? items[0] : undefined);
       } // onSelectionChange
     );
     list.filterInput = input;
+    list.onOpen = (items) => this.openSessions(items);
     list.onFilterChange = (hasResults) => {
       empty.classList.toggle('visible', !hasResults);
       filterBox.classList.toggle('has-value', input.value.length > 0);

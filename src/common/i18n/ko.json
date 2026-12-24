@@ -32,6 +32,7 @@
   "common.ok": "확인",
   "common.yes": "예",
   "common.no": "아니요",
+  "list.open": "열기",
   "list.newFile": "새 파일...",
   "list.newFolder": "새 폴더...",
   "list.paste": "붙여넣기",

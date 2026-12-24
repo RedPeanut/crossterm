@@ -25,6 +25,8 @@ export interface BodyLayoutService extends Service {
   recreate(): void;
   layout(offset: number, size: number): void;
   openItem(item: TabItem): void;
+  /** 여러 탭을 활성 그룹 뒤에 차례로 붙인다. 첫 번째 탭이 선택되고 포커스를 받는다 */
+  openItems(items: TabItem[]): void;
   saveSidebarState(): void;
 }
 
@@ -382,32 +384,48 @@ export class BodyLayout extends Layout implements BodyLayoutService, SplitViewIt
       }
     }
 
+    this.openItems([item]);
+  }
+
+  openItems(items: TabItem[]): void {
+    if (items.length === 0) return;
+
+    // 첫 번째 탭만 선택/활성 상태로 두고 나머지는 뒤에 붙기만 한다
+    items.forEach((item, i) => {
+      item.selected = i === 0;
+      item.active = i === 0;
+    });
+
     // find active item position first
     const find_active = findActiveItem(wrapper.tree, 0, []);
     // console.log('find_active =', find_active);
 
     if (find_active) {
-      const { depth, index, pos, item: activeItem, group: activeGroup, splitItem } = find_active;
+      const { item: activeItem, group: activeGroup } = find_active;
 
       // turn off active item
       activeItem.selected = false;
       activeItem.active = false;
 
       // attach backward
-      activeGroup.push(item);
+      activeGroup.push(...items);
     } else {
-      wrapper.tree.list = [ [item] ];
+      wrapper.tree.list = [ [...items] ];
     }
 
-    const bodyLayoutService: BodyLayoutService = getService(bodyLayoutServiceId);
-    bodyLayoutService.recreate();
-    bodyLayoutService.layout(0, 0);
+    // 탭을 여러 개 열어도 다시 그리기는 한 번만 한다
+    this.recreate();
+    this.layout(0, 0);
 
-    if (item.kind === 'terminal') {
+    if (items.some(v => v.kind === 'terminal')) {
+      // 아직 연결되지 않은 터미널을 모두 만든다 (이미 있는 터미널은 건너뛴다)
       const sessionPartService: SessionPartService = getService(sessionPartServiceId);
       sessionPartService.createTerminal();
-      // 세션을 열면 바로 입력(로그인, 비밀번호 등)할 수 있도록 새 터미널로 포커스를 옮긴다.
-      item.view?.focus();
     }
+
+    // 세션을 열면 바로 입력(로그인, 비밀번호 등)할 수 있도록 첫 번째 새 터미널로 포커스를 옮긴다.
+    const first = items[0];
+    if (first.kind === 'terminal')
+      first.view?.focus();
   }
 }
