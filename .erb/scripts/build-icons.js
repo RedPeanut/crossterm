@@ -2,7 +2,7 @@
  * 앱 아이콘 생성 스크립트. (npm run build:icons)
  *
  * .erb/icon/ 의 원본 SVG 3종에서 assets/ 의 아이콘을 모두 다시 만든다.
- *   - icon-mac.svg   : mac 표준 여백(1024 캔버스 안 824 둥근 사각형). icon.icns, assets/icon.svg
+ *   - icon-mac.svg   : mac 표준 여백(1024 캔버스 안 824 둥근 사각형). icon.icns, icon-mac.png(개발 모드 Dock), assets/icon.svg
  *   - icon-full.svg  : 여백을 줄인 버전. Windows/Linux 48px 이상, icon.png
  *   - icon-small.svg : 획을 굵게 하고 캔버스를 꽉 채운 버전. Windows/Linux 32px 이하
  *
@@ -87,6 +87,9 @@ function main() {
       render(src.mac, size * 2, path.join(iconset, `icon_${size}x${size}@2x.png`));
     }
     execFileSync('iconutil', ['-c', 'icns', iconset, '-o', path.join(assetsDir, 'icon.icns')]);
+
+    // 개발 모드 Dock 아이콘 (main에서 app.dock.setIcon으로 쓴다)
+    render(src.mac, 512, path.join(assetsDir, 'icon-mac.png'));
 
     // BrowserWindow icon (Windows/Linux 창 아이콘) + 원본 사본
     render(src.full, 256, path.join(assetsDir, 'icon.png'));

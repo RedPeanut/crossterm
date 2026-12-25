@@ -663,6 +663,12 @@ app
     // 메뉴(Menubar) 등이 만들어지기 전에 정해야 한다.
     setLocale(resolveAppLocale());
 
+    // 개발 모드는 node_modules의 Electron.app을 그대로 실행하므로 Dock에 Electron 기본 아이콘이 나온다.
+    // 패키징한 앱과 같은 아이콘이 보이도록 바꿔 둔다. (패키징한 앱은 icon.icns를 쓴다)
+    if (process.platform === 'darwin' && !app.isPackaged) {
+      app.dock?.setIcon(utils.getAssetPath('icon-mac.png'));
+    }
+
     mainWindow.createWindow();
     app.on('activate', () => {
       // On macOS it's common to re-create a window in the app when the
