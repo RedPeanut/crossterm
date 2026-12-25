@@ -137,6 +137,7 @@
     "productName": "crossterm",
     "appId": "kr.home.zamong99",
     "asar": true,
+    "afterPack": ".erb/scripts/adhoc-sign.js",
     "asarUnpack": "**\\*.{node,dll}",
     "files": [
       "dist",
@@ -144,7 +145,7 @@
       "package.json"
     ],
     "mac": {
-      "sign": ".erb/scripts/notarize.js",
+      "identity": null,
       "notarize": false,
       "target": {
         "target": "default",
@@ -165,9 +166,7 @@
         ]
       },
       "type": "distribution",
-      "hardenedRuntime": true,
-      "entitlements": "assets/entitlements.mac.plist",
-      "entitlementsInherit": "assets/entitlements.mac.plist",
+      "hardenedRuntime": false,
       "gatekeeperAssess": false
     },
     "dmg": {
