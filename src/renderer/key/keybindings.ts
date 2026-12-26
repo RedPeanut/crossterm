@@ -6,10 +6,14 @@ import {
   tabAlignVerticalCmdId, tabAlignHorizontalCmdId, tabAlignTilesCmdId,
   tabCloseOthersCmdId, tabCloseAllCmdId,
   tabToggleBroadcastInputCmdId,
+  termFontSizeIncreaseCmdId, termFontSizeDecreaseCmdId,
 } from '../../common/Types';
 import { KeybindingWeight, keybindingsRegistry } from './KeybindingsRegistry';
 import { localize } from '../../common/nls';
-import { getService, mainLayoutServiceId, broadcastInputServiceId, bodyLayoutServiceId, sessionPartServiceId } from '../Service';
+import { getService, mainLayoutServiceId, broadcastInputServiceId, bodyLayoutServiceId, sessionPartServiceId, configurationServiceId } from '../Service';
+import { ConfigurationService } from '../../common/service/ConfigurationService';
+import { configurationRegistry } from '../../common/ConfigurationRegistry';
+import { clamp } from '../../common/util/numbers';
 import { MainLayoutService } from '../layout/MainLayout';
 // import { keybindingsRegistry } from '../globals';
 // import { getFocusedTerm } from '../part/term/Term';
@@ -167,6 +171,41 @@ keybindingsRegistry.registerCommandAndKeybindingRule({
     broadcastInputService.toggleVisible();
   },
 });
+
+/**
+ * 터미널 글꼴 크기 contribution.
+ *
+ * 앱 화면 전체를 확대하는 Zoom In/Out 대신 `terminal.fontSize` 설정값을 1씩 바꾼다.
+ * 설정이 바뀌면 열려 있는 모든 터미널이 다시 그려지고(Term.applyFontOptions), settings.json 에 저장된다.
+ *   mac : ⌘= / ⌘-
+ *   win : Ctrl+= / Ctrl+-
+ */
+
+keybindingsRegistry.registerCommandAndKeybindingRule({
+  id: termFontSizeIncreaseCmdId,
+  title: () => localize('command.termFontSizeIncrease', 'Increase Terminal Font Size'),
+  weight: KeybindingWeight.Core,
+  primary: 'mod+=',
+  handler: () => changeTerminalFontSize(1),
+});
+
+keybindingsRegistry.registerCommandAndKeybindingRule({
+  id: termFontSizeDecreaseCmdId,
+  title: () => localize('command.termFontSizeDecrease', 'Decrease Terminal Font Size'),
+  weight: KeybindingWeight.Core,
+  primary: 'mod+-',
+  handler: () => changeTerminalFontSize(-1),
+});
+
+/** `terminal.fontSize` 를 delta 만큼 바꾼다. 스키마의 최솟값/최댓값을 넘지 않는다. */
+async function changeTerminalFontSize(delta: number): Promise<void> {
+  const key = 'terminal.fontSize';
+  const schema = configurationRegistry.getConfigurationProperties()[key];
+  const configurationService: ConfigurationService = getService(configurationServiceId);
+  const current = await configurationService.getValue<number>(key) ?? schema.default as number;
+  const next = clamp(current + delta, schema.minimum ?? -Infinity, schema.maximum ?? Infinity);
+  if (next !== current) await configurationService.updateValue(key, next);
+}
 
 /**
  * "Keyboard Shortcuts" 기능의 contribution.

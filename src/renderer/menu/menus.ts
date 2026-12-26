@@ -6,6 +6,7 @@ import {
   tabAlignVerticalCmdId, tabAlignHorizontalCmdId, tabAlignTilesCmdId,
   tabCloseOthersCmdId, tabCloseAllCmdId,
   tabToggleBroadcastInputCmdId,
+  termFontSizeIncreaseCmdId, termFontSizeDecreaseCmdId,
 } from '../../common/Types';
 import { MenuId, menuRegistry } from './MenuRegistry';
 import { hasMultipleTabsContextKeyName } from '../key/contextKeys';
@@ -43,6 +44,12 @@ menuRegistry.appendMenuItems([
 menuRegistry.appendMenuItems([
   { id: MenuId.MenubarEditMenu, item: { command: { id: editCopyCmdId, title: localize('menubar.copy', 'Copy') }, group: '2_clipboard', order: 1 } },
   { id: MenuId.MenubarEditMenu, item: { command: { id: editPasteCmdId, title: localize('menubar.paste', 'Paste') }, group: '2_clipboard', order: 2 } },
+]);
+
+// View
+menuRegistry.appendMenuItems([
+  { id: MenuId.MenubarViewMenu, item: { command: { id: termFontSizeIncreaseCmdId, title: localize('command.termFontSizeIncrease', 'Increase Terminal Font Size') }, group: '1_font', order: 1 } },
+  { id: MenuId.MenubarViewMenu, item: { command: { id: termFontSizeDecreaseCmdId, title: localize('command.termFontSizeDecrease', 'Decrease Terminal Font Size') }, group: '1_font', order: 2 } },
 ]);
 
 // Tab

@@ -124,6 +124,11 @@ export const tabCloseAllCmdId = 'tab.close.all.cmd';
 export const tabToggleBroadcastInputMenuId = 'tab.toggle.broadcast-input';
 export const tabToggleBroadcastInputCmdId = 'tab.toggle.broadcast-input.cmd';
 
+// terminal
+
+export const termFontSizeIncreaseCmdId = 'term.fontSize.increase.cmd';
+export const termFontSizeDecreaseCmdId = 'term.fontSize.decrease.cmd';
+
 // window
 
 // export interface MenubarEnableElem { id: string, enable: boolean }
