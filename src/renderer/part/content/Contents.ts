@@ -40,8 +40,9 @@ export class Contents extends Disposable {
 
       if (item.view) {
         const tabContent: TabContent = item.view;
-        if (item.selected) tabContent.element.classList.add('selected');
-        if (item.active) tabContent.element.classList.add('active');
+        // 다시 만들 때(recreate) 기존 뷰를 재사용하므로, 예전 상태가 남지 않도록 현재 상태로 맞춘다.
+        tabContent.element.classList.toggle('selected', !!item.selected);
+        tabContent.element.classList.toggle('active', !!item.active);
         el.appendChild(tabContent.element);
         this.tabContents[i] = tabContent;
       } else {
